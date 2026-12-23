@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Armor of God Quest (Preview)</title>
+<title>Armor of God Quest</title>
 <meta name="description" content="Armor of God Quest, Book One of The Scrollkeeper Chronicles: a free retro Bible adventure through Ephesians 6. Recover the armor of God and learn real verses as you play.">
 <meta name="theme-color" content="#17132b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -255,6 +255,13 @@ input.codebox { -webkit-user-select: text; user-select: text; -webkit-touch-call
 .small.warn { color: #ffd95a; margin: 8px 0; }
 .panel .small.warn { color: #9a5a00; }
 
+
+/* Volume sliders in Settings */
+.vol-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.vol-label { width: 64px; font-weight: 700; }
+.vol-row .fb.vol-btn { width: 44px; min-width: 44px; padding: 8px 0; margin: 0; text-align: center; font-size: 20px; }
+.vol-row input.vol { flex: 1; min-width: 60px; accent-color: #e9a23b; height: 28px; }
+.vol-num { width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body data-input="keys">
@@ -343,8 +350,14 @@ input.codebox { -webkit-user-select: text; user-select: text; -webkit-touch-call
 
   /* Hearts: three, plus one for the Breastplate, plus any heart found in a secret place. */
   A.maxHearts = function () {
-    return 3 + (A.flag("hasPlate") ? 1 : 0) + ["heartMeadow", "heartCanyon", "heartSnow", "heartPeak", "heartWood", "heartHill"].filter(A.flag).length;
+    var found = A.heartsFound();
+    /* Kids mode: every hidden heart is a whole heart. Adult mode: each one is a piece of heart,
+       and two pieces make a whole heart (Zelda style). The Breastplate is a whole heart in both. */
+    return 3 + (A.flag("hasPlate") ? 1 : 0) + (A.isAdult() ? Math.floor(found / 2) : found);
   };
+
+  A.HEART_FLAGS = ["heartMeadow", "heartCanyon", "heartSnow", "heartPeak", "heartWood", "heartHill"];
+  A.heartsFound = function () { return A.HEART_FLAGS.filter(A.flag).length; };
 
   A.newState = function () {
     return {
@@ -378,8 +391,16 @@ input.codebox { -webkit-user-select: text; user-select: text; -webkit-touch-call
 
   A.verseKnown = function (id) { return A.flag("v_" + id); };
 
+  A.isAdult = function () { return !!(A.state && A.state.mode === "adult"); };
+
+  /* The verses this mode teaches, in Codex order. Adult-only verses never show in Kids mode. */
+  A.verseList = function () {
+    var adult = A.isAdult();
+    return A.data.verseOrder.filter(function (id) { return adult || !A.data.verses[id].adult; });
+  };
+
   A.countKnown = function () {
-    return A.data.verseOrder.filter(A.verseKnown).length;
+    return A.verseList().filter(A.verseKnown).length;
   };
 
   /* ---------------- text lookup ---------------- */
@@ -631,7 +652,10 @@ AOG.data.flags = [
   "bossLamps",       // lit the four braziers at the top of the tower
   "friendsUp",       // your friends have climbed the tower
   "fogLifted",       // morning came, and the fog lifted
-  "ended7"           // saw the ending
+  "ended7",          // saw the ending
+
+  /* Adult mode (v1.0): verses taught only in Adult mode */
+  "v_eph2_8_9", "v_rom12_19", "v_matt7_5", "v_rom8_28", "v_1cor10_13", "v_phil4_11", "v_jer29_10", "v_1tim6_10a"
 ];
 
 /* Flags that count as "secrets found". A toast shows the running total when one is found,
@@ -659,6 +683,9 @@ AOG.data.secretFlags = ["sec_grove", "sec_armory", "sheep2", "heartMeadow", "sec
  *    If absent, the game splits the verse into pieces automatically.
  *
  * Punctuation notes:
+ *  - Jeremiah 29:10 opens a quotation that continues into later verses. A closing
+ *    quotation mark is added here so the single verse reads correctly.
+ *  - "1tim6_10a" is only the first sentence of 1 Timothy 6:10.
  *  - John 8:32 ends with a closing quotation mark in the BSB because Jesus
  *    begins speaking in verse 31. It is left off here, as is normal when a
  *    single verse is quoted alone.
@@ -1006,6 +1033,63 @@ AOG.data.verses = {
     chunks: ["“Watch and pray", "so that you will not", "enter into temptation.", "For the spirit is willing,", "but the body is weak.”"],
     note: { kids: "Jesus said this the night before the cross. Stay awake, and keep talking to God." }
   },
+  /* ----- Adult mode only (adult: true). Kids mode never shows or counts these. ----- */
+  eph2_8_9: {
+    ref: "Ephesians 2:8-9", adult: true,
+    text: "For it is by grace you have been saved through faith, and this not from yourselves; it is the gift of God, not by works, so that no one can boast.",
+    verified: true,
+    chunks: ["For it is by grace", "you have been saved", "through faith,", "and this not from yourselves;", "it is the gift of God,", "not by works,", "so that no one can boast."],
+    note: { adult: "Grace is a gift. God does not help those who help themselves into heaven; He saves those who cannot." }
+  },
+  rom12_19: {
+    ref: "Romans 12:19", adult: true,
+    text: "Do not avenge yourselves, beloved, but leave room for God’s wrath. For it is written: “Vengeance is Mine; I will repay, says the Lord.”",
+    verified: true,
+    chunks: ["Do not avenge yourselves,", "beloved,", "but leave room", "for God’s wrath.", "For it is written:", "“Vengeance is Mine;", "I will repay,", "says the Lord.”"],
+    note: { adult: "Getting even is God's job, not ours. Paul goes on: overcome evil with good." }
+  },
+  matt7_5: {
+    ref: "Matthew 7:5", adult: true,
+    text: "You hypocrite! First take the beam out of your own eye, and then you will see clearly to remove the speck from your brother’s eye.",
+    verified: true,
+    chunks: ["You hypocrite!", "First take the beam", "out of your own eye,", "and then you will see clearly", "to remove the speck", "from your brother’s eye."],
+    note: { adult: "\"Judge not\" is about hypocrisy, not silence. Deal with your own beam first, then help your brother." }
+  },
+  rom8_28: {
+    ref: "Romans 8:28", adult: true,
+    text: "And we know that God works all things together for the good of those who love Him, who are called according to His purpose.",
+    verified: true,
+    chunks: ["And we know", "that God works all things together", "for the good", "of those who love Him,", "who are called", "according to His purpose."],
+    note: { adult: "Not \"everything is good,\" but \"God works in everything for good.\" The hope is in God, not in the reason." }
+  },
+  "1cor10_13": {
+    ref: "1 Corinthians 10:13", adult: true,
+    text: "No temptation has seized you except what is common to man. And God is faithful; He will not let you be tempted beyond what you can bear. But when you are tempted, He will also provide an escape, so that you can stand up under it.",
+    verified: true,
+    chunks: ["No temptation has seized you", "except what is common to man.", "And God is faithful;", "He will not let you be tempted", "beyond what you can bear.", "But when you are tempted,", "He will also provide an escape,", "so that you can stand up under it."],
+    note: { adult: "This promise is about temptation, and God's way of escape. In suffering we are not asked to handle it alone." }
+  },
+  phil4_11: {
+    ref: "Philippians 4:11", adult: true,
+    text: "I am not saying this out of need, for I have learned to be content regardless of my circumstances.",
+    verified: true,
+    chunks: ["I am not saying this", "out of need,", "for I have learned", "to be content", "regardless of my circumstances."],
+    note: { adult: "Two verses later comes \"I can do all things.\" Paul meant: content with plenty or with nothing, through Christ." }
+  },
+  jer29_10: {
+    ref: "Jeremiah 29:10", adult: true,
+    text: "For this is what the LORD says: “When Babylon’s seventy years are complete, I will attend to you and confirm My promise to restore you to this place.”",
+    verified: true,
+    chunks: ["For this is what the LORD says:", "“When Babylon’s seventy years", "are complete,", "I will attend to you", "and confirm My promise", "to restore you to this place.”"],
+    note: { adult: "The famous verse 11 comes right after this. It was written to exiles who would wait seventy years. God's plans are good, and often long." }
+  },
+  "1tim6_10a": {
+    ref: "1 Timothy 6:10", adult: true,
+    text: "For the love of money is the root of all kinds of evil.",
+    verified: true,
+    chunks: ["For the love of money", "is the root", "of all kinds of evil."],
+    note: { adult: "Not money, but the love of money. The verse goes on: craving it, some have wandered from the faith." }
+  },
   ps130_6: {
     ref: "Psalm 130:6",
     text: "My soul waits for the Lord more than watchmen wait for the morning—more than watchmen wait for the morning.",
@@ -1023,7 +1107,9 @@ AOG.data.verseOrder = [
   "ps56_3", "heb11_1", "2cor5_7", "rom10_17", "john1_5", "ps30_5", "eph6_16",
   "isa41_10", "phil4_7", "isa26_3", "1thess5_8", "ps27_1", "rom10_9", "eph6_17",
   "matt4_4", "ps119_11", "isa40_8", "pro30_5", "james4_7", "matt7_24", "heb4_12",
-  "eph6_12", "eph6_13", "ps121_1_2", "1thess5_17", "hab2_1", "matt26_41", "ps130_6"
+  "eph6_12", "eph6_13", "ps121_1_2", "1thess5_17", "hab2_1", "matt26_41", "ps130_6",
+  /* Adult mode only */
+  "eph2_8_9", "rom12_19", "matt7_5", "rom8_28", "1cor10_13", "phil4_11", "jer29_10", "1tim6_10a"
 ];
 
 /* The six armor pieces, in the order of Ephesians 6. All six are playable. */
@@ -1050,8 +1136,13 @@ AOG.data.armor = [
  * must be wrong in MEANING (not a near miss), so a child does not memorize
  * an almost-right wording. Each has a short hint shown after a wrong pick.
  *
- * Adult-mode items (subtle wording changes, out-of-context use) can be added
- * later under an "adult" key beside each "kids" key. No code changes needed.
+ * Adult-mode items sit under an "adult" key beside each "kids" key. Adult false
+ * versions ARE near misses: one small change that turns the verse into a popular
+ * saying. "quip" is what Confusion says while the player chooses.
+ *
+ * Adult boss lies are sayings people really repeat. Answers may be verses that
+ * only Adult mode teaches (adult: true in verses.js); a right answer adds the
+ * verse to the Codex.
  */
 window.AOG = window.AOG || { data: {} };
 
@@ -1066,30 +1157,50 @@ AOG.data.verseItems = {
         kids: [
           { text: "Your word is a fog on my feet and a shadow on my path.", hint: "God's word gives light, not fog." },
           { text: "My own ideas are a lamp to my feet and a light to my path.", hint: "This verse is about God's word, not our own ideas." }
+        ],
+        adult: [
+          {"text": "Your heart is a lamp to my feet and a light to my path.", "quip": "Follow your heart. It's never been wrong. Except that one time. And the other times.", "hint": "The lamp is God's word, not our hearts."},
+          {"text": "Your word is a lamp to my feet, and my feelings are a light to my path.", "hint": "The lamp and the light both come from God's word."}
         ]
       },
       john8_32: {
         kids: [
           { text: "Then you will hide the truth, and a lie will set you free.", hint: "Lies never set anyone free." },
           { text: "Then you will know the truth, and the truth will lock you in.", hint: "Truth sets us free. It does not trap us." }
+        ],
+        adult: [
+          {"text": "Then you will know your truth, and your truth will set you free.", "quip": "Live it! Post it! Put it on a mug!", "hint": "Not “your truth.” The truth."},
+          {"text": "Then you will know the truth, and the truth will make you feel free.", "hint": "The truth sets us free, even when it does not feel good at first."}
         ]
       },
       eph4_25: {
         kids: [
           { text: "Therefore each of you may tell small lies to his neighbor, for no one will ever know.", hint: "God's people put off lies, even small ones." },
           { text: "Therefore each of you must keep secrets from his neighbor, for we are all on our own.", hint: "We belong to one another. We are not on our own." }
+        ],
+        adult: [
+          {"text": "Therefore each of you must put off falsehood and speak truthfully to his neighbor, whenever it is comfortable.", "quip": "Honesty is the best policy. Most of the time. On weekdays.", "hint": "No exceptions for awkward. We belong to one another."},
+          {"text": "Therefore each of you must put off falsehood and speak truthfully to his neighbor, for each of us must look out for himself.", "hint": "The reason is that we are all members of one another."}
         ]
       },
       john14_6: {
         kids: [
           { text: "Jesus answered, “I am one way among many. Anyone can come to the Father however they like.”", hint: "Jesus said He is THE way." },
           { text: "Jesus answered, “I do not know the way. No one can ever come to the Father.”", hint: "Jesus is the way, and He brings us to the Father." }
+        ],
+        adult: [
+          {"text": "Jesus answered, “I am a way and a truth and a life. Everyone comes to the Father in their own way.”", "quip": "Lots of roads. Pick a pretty one.", "hint": "Jesus said He is THE way, and no one comes except through Him."},
+          {"text": "Jesus answered, “I am the way and the truth and the life. Most people come to the Father through Me.”", "hint": "Not most. No one comes to the Father except through Him."}
         ]
       },
       eph6_10_11: {
         kids: [
           { text: "Finally, be strong in yourself and in your own power. You do not need the armor of God.", hint: "Our strength comes from the Lord." },
           { text: "Finally, be afraid, for the Lord has no power. Take off the full armor of God.", hint: "The Lord is mighty, and He tells us to put His armor on." }
+        ],
+        adult: [
+          {"text": "Finally, be strong in the Lord and in your own mighty power. Put on the full armor of God, so that you can make your stand against the devil’s schemes.", "quip": "Believe in yourself! You're basically the armor.", "hint": "Whose mighty power? His, not ours."},
+          {"text": "Finally, be strong in the Lord and in His mighty power. Put on the armor of God that fits you best, so that you can make your stand against the devil’s schemes.", "hint": "The full armor of God. All of it, not just the pieces we like."}
         ]
       }
     }
@@ -1108,6 +1219,11 @@ AOG.data.accusations = {
     { lie: "You are guilty. You will always be guilty.", answer: "rom8_1", hint: "What is there none of, for those who are in Christ Jesus?" },
     { lie: "Let my whispers into your heart. What harm could it do?", answer: "prov4_23", hint: "What are we told to guard?" }
   ],
+  adult: [
+    {"lie": "God helps those who help themselves. It's in the Bible. Well, Ben Franklin's almanac. Same shelf.", "answer": "eph2_8_9", "hint": "Saved by grace through faith. Not by what?"},
+    {"lie": "Good people go to heaven. And you're pretty good. Compared to Kevin.", "answer": "2cor5_21", "hint": "Whose righteousness do we become in Him?"},
+    {"lie": "Remember that thing you did? Everyone does. I made a slideshow. It has music.", "answer": "rom8_1", "hint": "For those in Christ Jesus, there is now no ...?"}
+  ],
   others: ["rom8_1", "1john1_9", "prov4_23", "ps23_3", "micah6_8"]
 };
 
@@ -1121,6 +1237,11 @@ AOG.data.strife = {
     { lie: "They started it. So you get to stay angry. Forever, if you like!", answer: "rom12_18", hint: "What does God ask of us, as far as it depends on us?" },
     { lie: "Say it louder! Say it meaner! That is how you win.", answer: "prov15_1", hint: "What kind of answer turns anger away?" },
     { lie: "Peacemakers are weak. Nobody will ever look up to you.", answer: "matt5_9", hint: "What does Jesus say peacemakers will be called?" }
+  ],
+  adult: [
+    {"lie": "Don't get mad. Get even. That's basically a proverb. It's on a mug, so it's official.", "answer": "rom12_19", "hint": "Who said, “Vengeance is Mine; I will repay”?"},
+    {"lie": "Judge not! So nobody can ever tell you anything. Ever. Case closed, your honor.", "answer": "matt7_5", "hint": "Once the beam is out of your own eye, what can you see clearly to do?"},
+    {"lie": "Brutal honesty is a gift. Say it louder. Say it meaner. You're welcome.", "answer": "prov15_1", "hint": "What kind of answer turns away wrath?"}
   ],
   others: ["rom12_18", "prov15_1", "matt5_9", "micah6_8", "eph4_25", "ps23_3"]
 };
@@ -1136,6 +1257,11 @@ AOG.data.longNight = {
     { lie: "It has been dark for so long. Morning is never coming.", answer: "ps30_5", hint: "What comes in the morning?" },
     { lie: "You are one small light. I am the whole dark. Do the math.", answer: "john1_5", hint: "What has the darkness not done to the Light?" }
   ],
+  adult: [
+    {"lie": "Everything happens for a reason! I don't know the reason. Nobody does. But it's on a throw pillow.", "answer": "rom8_28", "hint": "Who works all things together for good, and for whom?"},
+    {"lie": "Just believe in yourself. Faith is only confidence with a churchy name.", "answer": "ps56_3", "hint": "When I am afraid, in whom do I put my trust?"},
+    {"lie": "Seeing is believing. Show me a sign. A big one. With lights.", "answer": "2cor5_7", "hint": "We walk by faith, not by ...?"}
+  ],
   others: ["heb11_1", "ps30_5", "john1_5", "2cor5_7", "ps56_3", "rom10_17"]
 };
 
@@ -1146,6 +1272,11 @@ AOG.data.dread = {
     { lie: "Something awful is about to happen. It is ALWAYS about to happen. You are on your own.", answer: "isa41_10", hint: "What does God say to the afraid? Do not fear, for I am ...?" },
     { lie: "Worry about everything! Worrying is basically a job. You are very good at it.", answer: "phil4_7", hint: "What kind of peace guards your heart and your mind?" },
     { lie: "Rocks are falling and nobody is in charge. Nobody at all. Run!", answer: "ps27_1", hint: "Whom shall I fear? The LORD is my light and my ...?" }
+  ],
+  adult: [
+    {"lie": "God won't give you more than you can handle. So if you can't handle this... well. Do the math.", "answer": "1cor10_13", "hint": "This verse is about temptation. What does God provide so you can stand up under it?"},
+    {"lie": "Worry means you care. If you're not worried, you're not paying attention. Pay attention!", "answer": "phil4_7", "hint": "What guards your hearts and your minds in Christ Jesus?"},
+    {"lie": "Saved? You just have to hope you were good enough. Fingers crossed!", "answer": "rom10_9", "hint": "Confess “Jesus is Lord,” believe God raised Him, and you will be ...?"}
   ],
   others: ["isa41_10", "phil4_7", "ps27_1", "isa26_3", "1thess5_8", "rom10_9"]
 };
@@ -1158,6 +1289,11 @@ AOG.data.twister = {
     { lie: "It is written: 'God's word is like a flower. Pretty for a day, then it wilts away.'", answer: "isa40_8", hint: "The grass withers and the flowers fall, but the word of our God ...?" },
     { lie: "It is written: 'Some of God's words are true. Keep the ones you like and toss the rest.'", answer: "pro30_5", hint: "How many of God's words are flawless? Every ...?" }
   ],
+  adult: [
+    {"lie": "It is written: ‘I can do all things through Christ who gives me strength.’ So you'll win the championship. And the raffle. And the pie contest.", "answer": "phil4_11", "hint": "Paul wrote that line about being content. Content regardless of what?"},
+    {"lie": "It is written: ‘For I know the plans I have for you, declares the LORD, plans to prosper you and not to harm you.’ So: new car. Probably a boat.", "answer": "jer29_10", "hint": "Who was this promise written to, and how long would they wait first?"},
+    {"lie": "It is written: ‘Money is the root of all evil.’ So hand me all your money. For your own safety.", "answer": "1tim6_10a", "hint": "Not money itself. The ___ of money."}
+  ],
   others: ["matt4_4", "isa40_8", "pro30_5", "ps119_11", "james4_7", "heb4_12"],
   foe: { name: "The Twister", spr: "twister0", scale: 2 }
 };
@@ -1169,6 +1305,11 @@ AOG.data.fogLies = {
     { lie: "You are all alone up here. Nobody is coming. Nobody even remembers you.", answer: "isa41_10", hint: "Who said, 'Do not fear, for I am with you'?" },
     { lie: "The dark always wins. Havenbrook will never see the sun again.", answer: "john1_5", hint: "The light shines in the darkness, and the darkness has ...?" },
     { lie: "Words are just words. They can't do anything against me.", answer: "heb4_12", hint: "The word of God is living and active, and sharper than any ...?" }
+  ],
+  adult: [
+    {"lie": "Prayer is just positive thinking with extra steps. You're talking to yourself up here.", "answer": "ps121_1_2", "hint": "Where does my help come from?"},
+    {"lie": "This too shall pass. That's in the Bible. Somewhere. Second Hezekiah, probably.", "answer": "isa40_8", "hint": "The grass withers and the flowers fall, but what stands forever?"},
+    {"lie": "All paths lead to the top of the mountain. Even this tower. Especially this tower. Any way up is fine.", "answer": "john14_6", "hint": "Who did Jesus say is the way?"}
   ],
   others: ["isa41_10", "john1_5", "heb4_12", "ps56_3", "rom8_1", "isa40_8", "ps27_1", "john14_27", "matt7_24"],
   foe: { name: "The Fog", spr: "fogBoss0", scale: 2 }
@@ -1213,6 +1354,7 @@ AOG.data.text = {
     "ui.modeKidsSub": "Simple words, lots of hints",
     "ui.modeAdult": "Adults",
     "ui.comingSoon": "Coming soon",
+    "ui.modeAdultSub": "Harder puzzles, tougher fights",
     "ui.continue": "Continue",
     "ui.newVerse": "A verse for your Codex",
     "ui.noteLabel": "In simple words:",
@@ -1246,6 +1388,8 @@ AOG.data.text = {
     "ui.codeBad": "That code does not look right. Check it and try again.",
     "ui.quit": "Quit to title",
     "ui.sound": "Sound",
+    "ui.musicVol": "Music",
+    "ui.sfxVol": "Sounds",
     "ui.on": "On",
     "ui.off": "Off",
     "ui.touchStyle": "Touch controls",
@@ -1398,7 +1542,7 @@ AOG.data.text = {
     "sign.south": "SOUTH ROAD. To Mount Assurance, where the Helmet of Salvation was lost. Steep. Rocky. Lovely view, if you look up at the right moment.",
     "sign.meadowNorth": "NORTH PATH. To Everfrost, where the Shield of Faith was lost. Winter: yes. Christmas: not yet. (Sign last updated: a very long time ago.)",
     "fog.north": "Fog blocks the north path. Elder Joel may know what to do about it.",
-    "sign.sword": "SOUTH PATH. To the Tanglewood, where the Sword of the Spirit was lost.",
+    "sign.sword": "EAST PATH. To the Tanglewood, where the Sword of the Spirit was lost.",
     "sign.east": "EAST ROAD. To Whispering Meadow and the Hollow of Echoes.",
     "sign.tobias": "TOBIAS'S HOUSE",
     "sign.scrolls": "THE SCROLL ROOM. God's word is kept here. Come in and read.",
@@ -1467,7 +1611,8 @@ AOG.data.text = {
     "jar.broken": "A water jar, cracked right down the side.",
     "jar.mended": "The water jar. You can still see the line where it was mended.",
     "fog.east": "Fog blocks the east road. Elder Joel may know what to do.",
-    "toast.eastOpen": "The east road is open!",
+    "toast.eastOpen": "The east road is open! Leave town on the east side to reach Whispering Meadow.",
+    "anna.roadOpen": "Far off to the east, the fog rolls back off the road. The way out of town is open!",
 
     /* ---------- meadow ---------- */
     "frag.found": "You found a scroll piece! ({n} of 3)",
@@ -1525,6 +1670,7 @@ AOG.data.text = {
     "confusion.trueWord": "The true word",
     "confusion.taunt": "I heard it THREE ways. Which one is true?",
     "confusion.wrong": "Confusion giggles. Look again.",
+    "confusion.nudge": "Close. Very close. That is the trouble. Read it again, word by word.",
     "confusion.right": "That is the true word!",
     "confusion.end": [
       ["Confusion", "Too... clear... I can't twist it..."],
@@ -1698,6 +1844,7 @@ AOG.data.text = {
     "acc.ask": "Which word from God answers this?",
     "acc.round": "Whisper {n} of {m}",
     "acc.wrong": "That is a true verse, but it does not answer this whisper.",
+    "acc.nudge": "True verse, wrong answer. What does the lie actually get wrong?",
     "acc.right": "The whisper has no answer to that.",
     "acc.answer": "God's answer",
     "acc.end": [
@@ -1815,6 +1962,8 @@ AOG.data.text = {
       "Inside the ring of thorns, a heart has been waiting all this time.",
       "You can carry one more heart!"
     ],
+    "heart.piece1": "Well, a piece of one. Find one more piece to make a whole heart.",
+    "heart.piece2": "Well, a piece of one. It joins the piece you already found. You can carry one more heart!",
 
     /* ---------- lost sheep ---------- */
     "sheep.found": [
@@ -2461,9 +2610,9 @@ AOG.data.text = {
     /* ================= Chapter 6: the Sword of the Spirit ================= */
     "place.tangle": "The Tanglewood",
     "place.garden": "The Overgrown Garden",
-    "fog.wood": "Fog blocks the south path. Elder Joel may know what to do about it.",
+    "fog.wood": "Fog blocks the east path. Elder Joel may know what to do about it.",
     "elder.goWood": [
-      ["Elder Joel", "The south path from Whispering Meadow is open. The Sword of the Spirit was lost in the Tanglewood, in an old walled garden that has gone wild."],
+      ["Elder Joel", "The east path from Whispering Meadow is open. The Sword of the Spirit was lost in the Tanglewood, in an old walled garden that has gone wild."],
       ["Elder Joel", "Something lives in that wood that loves to say, 'It is written.' And then it says something that is NOT written. Be ready. Know what God really said."]
     ],
     "elder.goTwister": [
@@ -2695,7 +2844,7 @@ AOG.data.text = {
       ["Elder Joel", "They are not people. Our neighbors are inside, safe, and they are never the enemy. Paul says it plainly:"]
     ],
     "elder.goTower2": [
-      ["Elder Joel", "So, the Sword. Clear the streets, so our neighbors can breathe again. When the streets are clear, the Lookout Gate will open, by the smithy."],
+      ["Elder Joel", "So, the Sword. Clear the streets, so our neighbors can breathe again. When the streets are clear, the Lookout Gate will open, up in the northwest corner of town."],
       ["Elder Joel", "The fog is pouring down from the old Watchtower on Lookout Hill. Long ago there was always a watchman up there, keeping the lamp lit and praying for the town. Then the lamp went out. Nobody went up anymore."],
       ["Elder Joel", "Go up. Wear everything God has given you. All of it."]
     ],
@@ -2705,7 +2854,7 @@ AOG.data.text = {
     "elder.goHill": [
       ["Elder Joel", "The streets are clear! Listen: our friends heard about the fog. They came from all over, and they are camped at the foot of Lookout Hill. Go. They are waiting for you."]
     ],
-    "town.clear": "The streets are clear! The Lookout Gate by the smithy swings open.",
+    "town.clear": "The streets are clear! The Lookout Gate in the northwest corner of town swings open.",
     "gate.lookout": "THE LOOKOUT GATE. Locked. The fog-creatures are still loose in the streets. Somebody has hung a note on it: 'Back soon. Probably. — The Gate.'",
     "fog.tower": "Fog blocks the old Lookout Gate. Nobody goes up the hill anymore.",
     "sign.lookout": "LOOKOUT GATE. To Lookout Hill and the old Watchtower. Steep. Very steep. Bring snacks.",
@@ -2771,7 +2920,7 @@ AOG.data.text = {
     ],
     "austin.hill": [
       ["Austin", "One of my sheep followed me all the way up here. Then she wandered off into the fog. Of course she did."],
-      ["Austin", "She went east, past the fog lake. She always hides where the trees look solid."]
+      ["Austin", "She went west, past the camp. She always hides where the trees look solid."]
     ],
     "austin.thanks": [
       ["Austin", "You found her again! On a night like this! The Good Shepherd never stops looking for His sheep, and I guess you don't either."]
@@ -3011,14 +3160,14 @@ AOG.data.maps = {
     tiles: [
       "TTTTTTTTTTTTTTTTTTT:TTTTTTTTTTTTTTTTTTTT",
       "T...............,..:..................,T",
-      "T.,......T.........:....^^^^^^.....,...T",
-      "T..^^^^..,,YYYYY.T.:.T..^^^^^^..,...T,.T",
-      "T..^^^^....YYYYY...:,...#ND#N#.........T",
-      "T..#DN#....#NEN#...:...B..:,..B........T",
-      "T.B.:..B..B..:..B..:......:.....CQVC...T",
-      "T...:........:.....:......:.....CCCC...T",
-      "T.,.:.......,:.....:.....,:.....CCCC...T",
-      "T...::::::::::::::::::::::::::::::::::::",
+      "::,......T.........:....^^^^^^.....,...T",
+      "T:.^^^^..,,YYYYY.T.:.T..^^^^^^..,...T,.T",
+      "T:.^^^^....YYYYY...:,...#ND#N#.........T",
+      "T:.#DN#....#NEN#...:...B..:,..B........T",
+      "T:B.:..B..B..:..B..:......:.....CQVC...T",
+      "T:..:........:.....:......:.....CCCC...T",
+      "T:,.:.......,:.....:.....,:.....CCCC...T",
+      "T::::::::::::::::::::::::::::::::::...,T",
       "T.......FFFF.......:..,.....,...,,.....T",
       "T.T.....GGGG...T...:....T,....T..T.,T..T",
       "T.......GGGG....LCCCCCL,........T..T..,T",
@@ -3082,10 +3231,10 @@ AOG.data.maps = {
       { type: "fog", x: 38, y: 14, key: "fog.east", when: "!truthTold" },
       { type: "warp", x: 39, y: 14, to: "meadow", tx: 1, ty: 9, dir: "right" },
       /* Chapter 7: the Lookout Gate, the fog-creatures in the streets, and the celebration after */
-      { type: "sign", x: 37, y: 8, key: "sign.lookout" },
-      { type: "fog", x: 38, y: 9, key: "fog.tower", when: "!ended6" },
-      { type: "thing", spr: "lockedGate", x: 38, y: 9, key: "gate.lookout", when: ["ended6", "!townClear"] },
-      { type: "warp", x: 39, y: 9, to: "hill", tx: 1, ty: 50, dir: "right" },
+      { type: "sign", x: 2, y: 3, key: "sign.lookout" },
+      { type: "fog", x: 1, y: 2, key: "fog.tower", when: "!ended6" },
+      { type: "thing", spr: "lockedGate", x: 1, y: 2, key: "gate.lookout", when: ["ended6", "!townClear"] },
+      { type: "warp", x: 0, y: 2, to: "hill", tx: 48, ty: 53, dir: "left" },
       { type: "foe", kind: "murk", x: 10, y: 15, when: ["evilDay", "!townClear"] },
       { type: "foe", kind: "murk", x: 28, y: 15, when: ["evilDay", "!townClear"] },
       { type: "foe", kind: "fib", x: 24, y: 10, when: ["evilDay", "!townClear"] },
@@ -3200,26 +3349,26 @@ AOG.data.maps = {
     outdoor: true,
     skin: { thorns: "thornsG" },
     tiles: [
-      "TTTTTTTTTTTTTT:TTTTTTTTTTTTTTT",
-      "T.....,.......:.....WW..MMMMMT",
-      "T..TTT........:.....WW..MMOMMT",
-      "T..T.T....,...:.....WW....:..T",
-      "T..TTT........:.....WW....:.,T",
-      "T.............:.....WW....:..T",
-      "T...,.....B...:..,..WW....:..T",
-      "T.............:.....WW.,..:..T",
-      "T.............:.....WW....:..T",
-      "::::::::::::::::::::==:::::..T",
-      "T.............:.....WW.......T",
-      "T......,......:.....WW....,..T",
-      "T..B..........:.....WW.......T",
-      "T.............:..B..WW..RR...T",
-      "T...hhh.......:.....WW..RR...T",
-      "T...h.h.......:.....WW.......T",
-      "T...hhh...,...:.....WW..,....T",
-      "T.............:.....WW.......T",
-      "T,............:.....WW......,T",
-      "TTTTTTTTTTTTTT:TTTTTTTTTTTTTTT"
+      "TTTTTTTTTTTTTTTTT:TTTTTTTTTTTT",
+      "T.....,..........:..WW..MMMMMT",
+      "T..TTT...........:..WW..MMOMMT",
+      "T..T.T....,......:..WW....:..T",
+      "T..TTT...........:..WW....:.,T",
+      "T................:..WW....:..T",
+      "T...,.....B......:..WW....:..T",
+      "T................:..WW.,..:..T",
+      "T................:..WW....:..T",
+      "::::::::::::::::::::==::::::::",
+      "T...................WW.......T",
+      "T......,............WW....,..T",
+      "T..B................WW.......T",
+      "T................B..WW..RR...T",
+      "T...hhh.............WW..RR...T",
+      "T...h.h.............WW.......T",
+      "T...hhh...,.........WW..,....T",
+      "T...................WW.......T",
+      "T,..................WW......,T",
+      "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
     ],
     secretOpen: "grass2",
     secrets: [
@@ -3248,12 +3397,12 @@ AOG.data.maps = {
       { type: "wisp", x: 26, y: 16 },
 
       /* Locked regions */
-      { type: "fog", x: 14, y: 1, key: "fog.north", when: "!ended3" },
-      { type: "warp", x: 14, y: 0, to: "snow", tx: 16, ty: 22, dir: "up" },
-      { type: "sign", x: 15, y: 2, key: "sign.meadowNorth" },
-      { type: "fog", x: 14, y: 18, key: "fog.wood", when: "!ended5" },
-      { type: "warp", x: 14, y: 19, to: "tangle", tx: 24, ty: 1, dir: "down" },
-      { type: "sign", x: 15, y: 17, key: "sign.sword" },
+      { type: "fog", x: 17, y: 1, key: "fog.north", when: "!ended3" },
+      { type: "warp", x: 17, y: 0, to: "snow", tx: 16, ty: 22, dir: "up" },
+      { type: "sign", x: 18, y: 2, key: "sign.meadowNorth" },
+      { type: "fog", x: 28, y: 9, key: "fog.wood", when: "!ended5" },
+      { type: "warp", x: 29, y: 9, to: "tangle", tx: 1, ty: 6, dir: "right" },
+      { type: "sign", x: 27, y: 8, key: "sign.sword" },
 
       /* Review: fog creeps back over the bridge once the Belt is found. */
       { type: "fog", x: 20, y: 9, script: "reviewFog", when: ["hasBelt", "!reviewDone"] },
@@ -3624,7 +3773,7 @@ AOG.data.maps = {
       "TTTTTTTTTTTTTTTT:TTTTTTTTTTTTTTTTT"
     ],
     objects: [
-      { type: "warp", x: 16, y: 23, to: "meadow", tx: 14, ty: 1, dir: "down" },
+      { type: "warp", x: 16, y: 23, to: "meadow", tx: 17, ty: 1, dir: "down" },
       { type: "sign", x: 17, y: 21, key: "sign.snow", when: "!hasShield" },
       { type: "sign", x: 17, y: 21, key: "sign.snowXmas", when: "hasShield" },
       { type: "fog", x: 16, y: 22, script: "reviewFog4", when: ["hasShield", "!review4Done"] },
@@ -4015,7 +4164,7 @@ AOG.data.maps = {
     music: "beautyEarth",
     outdoor: true,
     dim: 0.38,
-    spawn: { x: 24, y: 1 },
+    spawn: { x: 1, y: 6 },
     skin: { grass: "fgrass", grass2: "fgrass2", path: "fpath", tree: "ftree", bush: "fbush", rock: "frock",
             mount: "gardenWall", cavein: "gardenGate", roofThatch: "leafRoof", wall: "logWall", wallWindow: "logWindow",
             door: "logDoor", garden: "wildGarden" },
@@ -4024,13 +4173,13 @@ AOG.data.maps = {
       { id: "mossNook", kind: "wall", flag: "sec_mossNook", toast: "belt.mossNook", tiles: [[7, 31]] }
     ],
     tiles: [
-      "TTTTTTTTTTTTTTTTTTTTTTTT:TTTTTTTTTTTTTTTTTTTTTTT",
-      "TTTTT...................:....................TTT",
-      "TTT....,........12......:.T...........,.......TT",
-      "TTT.....YYYYB...34...,..:...YYYYYY.T...........T",
-      "TTT.....YYYYY...........:...YYYYYY.......12....T",
-      "TTT.....#NDN#.........T.:...#NDDN#B......34....T",
-      "TTT.......:...T....,....:.....:................T",
+      "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+      "TTTTT........................................TTT",
+      "TTT....,........12........T...........,.......TT",
+      "TTT.....YYYYB...34...,......YYYYYY.T...........T",
+      "TTT.....YYYYY...............YYYYYY.......12....T",
+      "TTT.....#NDN#.........T.....#NDDN#B......34....T",
+      ":::::::::::...T....,....:.....:................T",
       "TTT.12....:::::::::::::::::::::.....YYYY.......T",
       "TTT.34.......WW.........:.....,.....YYYY....T..T",
       "TTT......B...WW....12...:...........#DN#.......T",
@@ -4075,9 +4224,9 @@ AOG.data.maps = {
     ],
     objects: [
       /* Fernhollow */
-      { type: "warp", x: 24, y: 0, to: "meadow", tx: 14, ty: 18, dir: "up" },
-      { type: "sign", x: 25, y: 1, key: "sign.tangle" },
-      { type: "fog", x: 24, y: 3, script: "reviewFog6", when: ["twisterDone", "!review6Done"] },
+      { type: "warp", x: 0, y: 6, to: "meadow", tx: 28, ty: 9, dir: "left" },
+      { type: "sign", x: 4, y: 5, key: "sign.tangle" },
+      { type: "fog", x: 3, y: 6, script: "reviewFog6", when: ["twisterDone", "!review6Done"] },
       { type: "sign", x: 13, y: 5, key: "sign.barnaby" },
       { type: "npc", who: "barnaby", x: 11, y: 8, script: "talkBarnaby" },
       { type: "sign", x: 27, y: 5, key: "sign.ranger" },
@@ -4238,11 +4387,11 @@ AOG.data.maps = {
     dimRadius: 62,
     mistIf: "!fogLifted",
     nightIf: "!fogLifted",
-    spawn: {"x": 1, "y": 50},
+    spawn: {"x": 48, "y": 53},
     skin: {"grass": "hgrass", "grass2": "hgrass2", "path": "hpath", "tree": "htree", "bush": "hbush", "rock": "hrock", "mount": "hcliff", "scree": "hscree", "water": "hlake", "thorns": "hthorns"},
     secretOpen: "hgrass",
     secrets: [
-      {"id": "sheepGap", "kind": "wall", "flag": "hillGap1", "toast": "belt.sheepGap", "tiles": [[41, 52]]},
+      {"id": "sheepGap", "kind": "wall", "flag": "hillGap1", "toast": "belt.sheepGap", "tiles": [[6, 53]]},
       {"id": "heartGap", "kind": "wall", "flag": "hillGap2", "toast": "belt.heartGap", "tiles": [[4, 22]]}
     ],
     tiles: [
@@ -4296,16 +4445,16 @@ AOG.data.maps = {
       "T....................:...,.....,.WWWWWWWW..T...TTT",
       "T....................:...........WWWWWWWW,.T...TTT",
       "T....................:........T..WWWWWWWW,.....TTT",
-      "::::::::::::::::::::::.....,......WWWWWW.TTTTTTTTT",
-      "T......,......................R..........T....TTTT",
-      "T,...T.......T.,...,.........,.,.,.....,.T....TTTT",
-      "T........,.,...,.,.,...........,...,.....T....TTTT",
-      "T..T...,.....,.T.,.T.......,.......,.,...TTTTTTTTT",
+      "T..,.......,.......,.:.....,......WWWWWW.,.....TTT",
+      "TTTTTTT,.............:........R................TTT",
+      "TT....T......T.,...,.:.......,.,.,.....,.,.T...TTT",
+      "TT....T..,.,...,.,.,.:::::::::::::::::::::::::::::",
+      "TT....T,.....,.T.,.T.......,.......,.,.........TTT",
       "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
     ],
     objects: [
-      {"type": "warp", "x": 0, "y": 50, "to": "village", "tx": 38, "ty": 9, "dir": "left"},
-      {"type": "sign", "x": 2, "y": 49, "key": "sign.hill"},
+      {"type": "warp", "x": 49, "y": 53, "to": "village", "tx": 1, "ty": 2, "dir": "right"},
+      {"type": "sign", "x": 46, "y": 52, "key": "sign.hill"},
       {"type": "prayer", "spr": "campfire", "anim": true, "x": 9, "y": 47, "script": "pray", "key": "pray.hill"},
       {"type": "npc", "who": "jonah", "x": 9, "y": 45, "script": "jonahHill"},
       {"type": "npc", "who": "ada", "x": 11, "y": 47, "script": "adaHill"},
@@ -4314,10 +4463,10 @@ AOG.data.maps = {
       {"type": "npc", "who": "gus", "x": 6, "y": 49, "key": "gus.hill", "when": "!fogLifted"},
       {"type": "npc", "who": "shepherd", "x": 16, "y": 47, "key": "austin.hill", "when": "!sheep7"},
       {"type": "npc", "who": "shepherd", "x": 16, "y": 47, "key": "austin.thanks", "when": "sheep7"},
-      {"type": "thing", "spr": "sheep", "x": 44, "y": 52, "touch": true, "script": "lostSheep", "n": 7, "when": "!sheep7"},
+      {"type": "thing", "spr": "sheep", "x": 3, "y": 53, "touch": true, "script": "lostSheep", "n": 7, "when": "!sheep7"},
       {"type": "foe", "kind": "murk", "x": 28, "y": 46, "when": "!fogLifted"},
-      {"type": "foe", "kind": "murk", "x": 26, "y": 52, "when": "!fogLifted"},
-      {"type": "foe", "kind": "fib", "x": 31, "y": 52, "when": "!fogLifted"},
+      {"type": "foe", "kind": "murk", "x": 26, "y": 51, "when": "!fogLifted"},
+      {"type": "foe", "kind": "fib", "x": 36, "y": 52, "when": "!fogLifted"},
       {"type": "sign", "x": 22, "y": 44, "key": "sign.gap"},
       {"type": "gust", "x": 20, "y": 42, "dir": "right", "len": 3, "speed": 40},
       {"type": "gust", "x": 22, "y": 40, "dir": "left", "len": 3, "speed": 46, "phase": 0.5},
@@ -4890,7 +5039,7 @@ window.AOG = window.AOG || { data: {} };
   var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
   var S = A.Save = {
-    settings: { mute: false, style: "both", padMaps: {}, installTipShown: false }
+    settings: { mute: false, musicVol: 7, sfxVol: 8, style: "both", padMaps: {}, installTipShown: false }
   };
 
   function ls() {
@@ -5055,8 +5204,8 @@ window.AOG = window.AOG || { data: {} };
   "use strict";
   var A = window.AOG;
 
-  var Au = A.Audio = { ctx: null, muted: false, track: null };
-  var master = null, musicGain = null, timer = null, step = 0, nextTime = 0;
+  var Au = A.Audio = { ctx: null, muted: false, track: null, musicVol: 1, sfxVol: 1 };
+  var master = null, musicGain = null, sfxGain = null, timer = null, step = 0, nextTime = 0;
 
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
 
@@ -5071,8 +5220,11 @@ window.AOG = window.AOG || { data: {} };
         master.gain.value = Au.muted ? 0 : 0.5;
         master.connect(Au.ctx.destination);
         musicGain = Au.ctx.createGain();
-        musicGain.gain.value = 0.5;
+        musicGain.gain.value = 0.5 * Au.musicVol;
         musicGain.connect(master);
+        sfxGain = Au.ctx.createGain();
+        sfxGain.gain.value = Au.sfxVol;
+        sfxGain.connect(master);
         if (Au.track) startTimer();
       }
       wake();
@@ -5099,7 +5251,7 @@ window.AOG = window.AOG || { data: {} };
   Au.reset = function () {
     if (timer) { clearInterval(timer); timer = null; }
     var old = Au.ctx;
-    Au.ctx = null; master = null; musicGain = null; noiseBuf = null;
+    Au.ctx = null; master = null; musicGain = null; sfxGain = null; noiseBuf = null;
     startAt = 0; idx = 0; loop = 0; nextTime = 0; step = 0;
     if (old) { try { old.close(); } catch (e) { /* ignore */ } }
     Au.unlock();
@@ -5108,6 +5260,14 @@ window.AOG = window.AOG || { data: {} };
   Au.setMuted = function (m) {
     Au.muted = !!m;
     if (master) master.gain.value = Au.muted ? 0 : 0.5;
+  };
+
+  /* Music and sound-effect volumes, each 0 to 1 (Settings shows them as 0 to 10). */
+  Au.setVolumes = function (music, sfx) {
+    Au.musicVol = Math.max(0, Math.min(1, music));
+    Au.sfxVol = Math.max(0, Math.min(1, sfx));
+    if (musicGain) musicGain.gain.value = 0.5 * Au.musicVol;
+    if (sfxGain) sfxGain.gain.value = Au.sfxVol;
   };
 
   function tone(freq, start, dur, type, vol, dest, slideTo) {
@@ -5126,6 +5286,10 @@ window.AOG = window.AOG || { data: {} };
   /* Each effect is a list of [midi note, start offset, length, wave, volume, slide-to note]. */
   var SFX = {
     blip:    [[84, 0, 0.04, "square", 0.08]],
+    talk:    [[79, 0, 0.025, "square", 0.035]],                 /* someone speaking, while the words type out */
+    type:    [[67, 0, 0.02, "triangle", 0.05]],                 /* narration typing out */
+    door:    [[45, 0, 0.07, "triangle", 0.16], [52, 0.07, 0.09, "triangle", 0.14]],
+    stairs:  [[64, 0, 0.05, "triangle", 0.12], [60, 0.06, 0.05, "triangle", 0.12], [57, 0.12, 0.05, "triangle", 0.12], [53, 0.18, 0.08, "triangle", 0.12]],
     ok:      [[76, 0, 0.07, "square", 0.12], [83, 0.06, 0.09, "square", 0.12]],
     bad:     [[52, 0, 0.16, "triangle", 0.2, 47]],
     good:    [[72, 0, 0.09, "square", 0.12], [76, 0.08, 0.09, "square", 0.12], [79, 0.16, 0.16, "square", 0.12]],
@@ -5156,7 +5320,7 @@ window.AOG = window.AOG || { data: {} };
     if (!def) return;
     var t = Au.ctx.currentTime + 0.005;
     def.forEach(function (n) {
-      tone(midi(n[0]), t + n[1], n[2], n[3], n[4], master, n[5] ? midi(n[5]) : 0);
+      tone(midi(n[0]), t + n[1], n[2], n[3], n[4], sfxGain, n[5] ? midi(n[5]) : 0);
     });
   };
 
@@ -5626,16 +5790,16 @@ window.AOG = window.AOG || { data: {} };
     "................",
     ".....kkkkkk.....",
     "....khhhhhhk....",
-    "...khhhhhhhhk...",
+    "...khhhhhhhHk...",
     "...khsssssshk...",
     "...kssessessk...",
     "...kssssssssk...",
     "....kssssssk....",
     "...kkttttttkk...",
-    "..kttttttttttk..",
+    "..kttttttttTTk..",
     "..ksttyyyyttsk..",
-    "..kkttttttttkk..",
-    "...kttttttttk...",
+    "..kkttttttTTkk..",
+    "...kttttttTTk...",
     "...kbbkkkkbbk...",
     "...kbbk..kbbk...",
     "....kk....kk...."
@@ -5649,16 +5813,16 @@ window.AOG = window.AOG || { data: {} };
     "................",
     ".....kkkkkk.....",
     "....khhhhhhk....",
-    "...khhhhhhhhk...",
-    "...khhhhhhhhk...",
-    "...khhhhhhhhk...",
-    "...khhhhhhhhk...",
-    "....khhhhhhk....",
+    "...khhhhhhhHk...",
+    "...khhhhhhhHk...",
+    "...khhhhhhhHk...",
+    "...khhhhhhHHk...",
+    "....khhhhhHk....",
     "...kkttttttkk...",
-    "..kttttttttttk..",
+    "..kttttttttTTk..",
     "..ksttyyyyttsk..",
-    "..kkttttttttkk..",
-    "...kttttttttk...",
+    "..kkttttttTTkk..",
+    "...kttttttTTk...",
     "...kbbkkkkbbk...",
     "...kbbk..kbbk...",
     "....kk....kk...."
@@ -5678,10 +5842,10 @@ window.AOG = window.AOG || { data: {} };
     "....khsssssk....",
     ".....kssssk.....",
     "....kkttttk.....",
-    "....kttttttk....",
+    "....kTTttttk....",
     "....kttsyyyk....",
-    "....kttttttk....",
-    ".....kttttk.....",
+    "....kTTttttk....",
+    ".....kTtttk.....",
     ".....kbbbbk.....",
     "....kbbkkbbk....",
     ".....kk..kk....."
@@ -5925,7 +6089,19 @@ window.AOG = window.AOG || { data: {} };
   var HERO_ROWS = HEROES.map(function (h, i) { return heroRows(i); });
   var heroRects = {}, heroKey = "", previewRect = null;
 
+  /* A darker shade of a colour, for the shaded side of hair and clothes. */
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    k = k || 0.74;
+    return "#" + [r, g, b].map(function (v) { return ("0" + Math.round(v * k).toString(16)).slice(-2); }).join("");
+  }
   function heroPalette(i, gear) {
+    var pal = heroPaletteBase(i, gear);
+    if (pal.t) pal.T = shade(pal.t);
+    if (pal.h) pal.H = shade(pal.h, 0.8);
+    return pal;
+  }
+  function heroPaletteBase(i, gear) {
     var h = HEROES[i], silver = "#c9d1dc";
     if (h.dog) return { k: C.ink, h: "#e0872c", s: "#f7f0e6", e: "#1c1310", c: "#f7f0e6", t: gear.plate ? silver : "#d04a3c", y: gear.belt ? C.gold : (gear.plate ? silver : "#8f2a22"), z: "#fff", b: gear.shoes ? "#e0a53a" : "#f7f0e6" };
     return {
@@ -5969,10 +6145,21 @@ window.AOG = window.AOG || { data: {} };
       }
     }
   }
+  /* The Sword of the Spirit, carried on the back once it is found. g gold hilt, w blade. */
+  var SWORD_BACK = {
+    down: ["", "", "", "", "", ".............kg.", "............kgk.", "...........kgk.."],
+    up: ["", "", "", "", "", "", "............kgk.", "...........kgk..", "..........ggg...", "..........w.....", ".........w......", "........w.......", ".......w........"],
+    side: ["", "", "", "", "", "...g............", "...g............", "..ggg...........", "...w............", "...w............", "...w............", "...w............"]
+  };
+  /* Ruger carries it at an angle behind his head, hilt up, clear of his tail (proof V3). */
+  var SWORD_BACK_DOG = {
+    down: SWORD_BACK.down, up: SWORD_BACK.up,
+    side: ["", "", "", "", "...g............", "....g...........", "...ggg..........", "....w...........", ".....w.........."]
+  };
   S.hero = function () {
     var idx = A.heroIndex();
-    var gear = { belt: A.flag("hasBelt"), plate: A.flag("hasPlate"), shoes: A.flag("hasShoes"), helm: A.flag("hasHelmet") };
-    var key = [idx, gear.belt, gear.plate, gear.shoes, gear.helm].join();
+    var gear = { belt: A.flag("hasBelt"), plate: A.flag("hasPlate"), shoes: A.flag("hasShoes"), helm: A.flag("hasHelmet"), sword: A.flag("hasSword") };
+    var key = [idx, gear.belt, gear.plate, gear.shoes, gear.helm, gear.sword].join();
     if (key !== heroKey) {
       heroKey = key;
       var rows = HERO_ROWS[idx], pal = heroPalette(idx, gear);
@@ -5987,6 +6174,14 @@ window.AOG = window.AOG || { data: {} };
           overlayAt(heroRects["up_" + f], hs.up, hp);
           overlayAt(heroRects["right_" + f], hs.side, hp);
           overlayAt(heroRects["left_" + f], hs.side, hp, true);
+        }
+        if (gear.sword) {
+          var sp = { g: C.gold, w: "#dfe6f2", k: C.ink };
+          var sb = HEROES[idx].dog ? SWORD_BACK_DOG : SWORD_BACK;
+          overlayAt(heroRects["down_" + f], sb.down, sp);
+          overlayAt(heroRects["up_" + f], sb.up, sp);
+          overlayAt(heroRects["right_" + f], sb.side, sp);
+          overlayAt(heroRects["left_" + f], sb.side, sp, true);
         }
       });
     }
@@ -6945,6 +7140,13 @@ window.AOG = window.AOG || { data: {} };
       p.rect(2, 11, 12, 5, "#8d879e"); p.rect(2, 11, 12, 1, "#b9b4c6"); p.rect(3, 15, 10, 1, "#6f6a80");
       p.rect(7, 11, 2, 1, "#3a3448"); p.dot(3, 13, "#4a843f"); p.dot(12, 12, "#4a843f");
     });
+    /* The lantern, held out in front of you when you shine it. */
+    make("heldLantern", 4, 7, function (p) {
+      p.rect(1, 0, 2, 1, C.ink); p.dot(0, 1, C.ink); p.dot(3, 1, C.ink);
+      p.rect(0, 2, 4, 1, C.ink); p.rect(0, 6, 4, 1, C.ink);
+      p.rect(0, 3, 1, 3, C.gold); p.rect(3, 3, 1, 3, C.gold);
+      p.rect(1, 3, 2, 3, "#fff3b0"); p.dot(1, 4, "#ffffff");
+    });
     make("swordIcon", 10, 12, function (p) {
       p.rect(4, 0, 2, 8, "#dfe6f2"); p.rect(4, 0, 1, 8, "#ffffff"); p.rect(1, 8, 8, 1, C.gold); p.rect(4, 9, 2, 2, "#7a4a28"); p.dot(4, 11, C.gold);
     });
@@ -7683,7 +7885,7 @@ window.AOG = window.AOG || { data: {} };
       textEl.textContent = "";
       choicesEl.textContent = "";
       moreEl.hidden = true;
-      say = { full: String(text), n: 0, resolve: resolve };
+      say = { full: String(text), n: 0, resolve: resolve, name: name || "" };
       refreshBody();
     });
   }
@@ -7835,8 +8037,13 @@ window.AOG = window.AOG || { data: {} };
     var I = A.Input;
     if (say) {
       if (say.n < say.full.length) {
+        var before = Math.floor(say.n);
         say.n = Math.min(say.full.length, say.n + dt * 90);
         textEl.textContent = say.full.slice(0, Math.floor(say.n));
+        /* A soft blip as the words type out: every third letter, so it chatters without buzzing. */
+        for (var ci = before; ci < Math.floor(say.n); ci++) {
+          if (ci % 3 === 0 && /\w/.test(say.full.charAt(ci))) { A.Audio.sfx(say.name ? "talk" : "type"); break; }
+        }
         if (say.n >= say.full.length) moreEl.hidden = false;
       }
       if (I.take("action")) U.advance();
@@ -7934,7 +8141,7 @@ window.AOG = window.AOG || { data: {} };
             A.Audio.sfx("bad");
             el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
             msg.className = "msg"; msg.textContent = A.text("ui.orderTry");
-            if (misses >= 2) {
+            if (misses >= (A.isAdult() ? 3 : 2)) {     // Adult mode points out the next piece one miss later
               var all = chips.querySelectorAll(".fb");
               for (var j = 0; j < all.length; j++) {
                 if (all[j].textContent === chunks[next]) { all[j].classList.add("nudge"); break; }
@@ -7951,7 +8158,7 @@ window.AOG = window.AOG || { data: {} };
   /* Pieces of other verses, used as the wrong choices in fill-in puzzles. */
   function otherChunks(id, avoid) {
     var known = [], rest = [];
-    A.data.verseOrder.forEach(function (vid) {
+    A.verseList().forEach(function (vid) {
       if (vid === id) return;
       A.verseChunks(vid).forEach(function (c) {
         if (c === avoid) return;
@@ -7970,7 +8177,7 @@ window.AOG = window.AOG || { data: {} };
       var chunks = A.verseChunks(id);
       var gap = chunks.length > 1 ? 1 + Math.floor(Math.random() * (chunks.length - 1)) : 0;
       var answer = chunks[gap];
-      var choices = A.shuffle([answer].concat(otherChunks(id, answer).slice(0, 2)));
+      var choices = A.shuffle([answer].concat(otherChunks(id, answer).slice(0, A.isAdult() ? 3 : 2)));
       var layer;
 
       var p = U.panel();
@@ -8021,6 +8228,7 @@ window.AOG = window.AOG || { data: {} };
       p.appendChild(h("p", { class: "small", text: (roundText ? roundText + ". " : "") + A.text("acc.ask") }));
       var list = h("div"), msg = h("div", { class: "msg" });
       p.appendChild(list); p.appendChild(msg);
+      var misses = 0;
       A.shuffle(ids).forEach(function (id) {
         var v = A.data.verses[id];
         var b = U.button(h("span", {}, v.text, h("small", { text: v.ref + " (" + A.data.translation.id + ")" })), function (el) {
@@ -8035,7 +8243,9 @@ window.AOG = window.AOG || { data: {} };
           } else {
             A.Audio.sfx("bad");
             el.classList.add("wrong"); el.disabled = true;
-            msg.className = "msg"; msg.textContent = A.text("acc.wrong") + " " + (item.hint || "");
+            /* Adult mode: the first miss gets only a nudge; the hint comes after that. */
+            misses++;
+            msg.className = "msg"; msg.textContent = (A.isAdult() && misses === 1) ? A.text("acc.nudge") : A.text("acc.wrong") + " " + (item.hint || "");
             U.refocus();
           }
         });
@@ -8054,11 +8264,12 @@ window.AOG = window.AOG || { data: {} };
       var p = U.panel("dim");
       p.appendChild(h("div", { class: "foe" },
         A.Sprites.toCanvas("confusion0", 3),
-        h("div", {}, h("h2", { text: "Confusion" }), h("p", { text: A.text("confusion.taunt") }))));
+        h("div", {}, h("h2", { text: "Confusion" }), h("p", { text: (items[0] && items[0].quip) || A.text("confusion.taunt") }))));
       if (roundText) p.appendChild(h("p", { class: "small", text: roundText }));
       var list = h("div"), msg = h("div", { class: "msg" });
       p.appendChild(list); p.appendChild(msg);
 
+      var misses = 0;
       choices.forEach(function (c) {
         list.appendChild(U.button(c.text, function (el) {
           if (c.right) {
@@ -8074,7 +8285,8 @@ window.AOG = window.AOG || { data: {} };
             A.Audio.sfx("bad");
             el.classList.add("wrong"); el.disabled = true;
             msg.className = "msg";
-            msg.textContent = A.text("confusion.wrong") + " " + (c.hint || "");
+            misses++;
+            msg.textContent = (A.isAdult() && misses === 1) ? A.text("confusion.nudge") : A.text("confusion.wrong") + " " + (c.hint || "");
             U.refocus();
           }
         }));
@@ -8144,7 +8356,9 @@ window.AOG = window.AOG || { data: {} };
   var hold = 0, time = 0;
   var fade = 0, fadeTarget = 0, fadeDone = null;
   var path = null, pathGoal = null, tapMark = null;
-  var invuln = 0, shineT = 0, shineCool = 0, pulseT = -1, bumpArmed = true;
+  var LANTERN_AT = { down: [11, 7], up: [1, 4], right: [13, 6], left: [-1, 6] };   // where the lantern is held, by facing
+  var SHIELD_AT = { down: [3, 10], up: [3, -4], right: [10, 4], left: [-4, 4] };     // where the Shield shows when it blocks
+  var invuln = 0, shineT = 0, liftT = 0, shieldT = 0, shineCool = 0, pulseT = -1, bumpArmed = true;
   var swingT = 0, cutHere = {};        /* the Sword's swing, and brambles cut since arriving here */
   var cam = { x: 0, y: 0 }, darkCv = null;
 
@@ -8364,8 +8578,8 @@ window.AOG = window.AOG || { data: {} };
     m.dead = true;
     puffs.push({ x: m.x, y: m.y, t: 0.4 });
     A.Audio.sfx("puff");
-    /* Kids mode is kind: a cleared creature sometimes leaves a heart behind. */
-    if (Math.random() < (A.state.mode === "kids" ? 0.35 : 0.2)) {
+    /* Kids mode is kind: a cleared creature sometimes leaves a heart behind. Adult mode never does. */
+    if (A.state.mode === "kids" && Math.random() < 0.35) {      /* Adult mode: no hearts from creatures */
       movers.push({ kind: "pickup", o: {}, x: m.x, y: m.y, t: 0, life: 9, temp: true, gone: 0 });
     }
     checkClear();
@@ -8449,7 +8663,7 @@ window.AOG = window.AOG || { data: {} };
 
   function shine() {
     if (shineCool > 0) return;
-    shineCool = 0.45; shineT = 0.35;
+    shineCool = 0.45; shineT = 0.35; liftT = 0.6;
     A.Audio.sfx("shine");
     var r = W.shineRadius(), cx = player.x + 8, cy = player.y + 8, hit = false;
     wisps.forEach(function (w) {
@@ -8597,7 +8811,7 @@ window.AOG = window.AOG || { data: {} };
     if (o.type === "rain") { m.cd = (o.phase || 0) * (o.every || 1.6); }
     if (o.type === "rock") { m.hit = false; }
     if (o.type === "tangle") { m.t = Math.random() * 6; }
-    if (o.type === "foe") { var f = FOES[o.kind] || FOES.murk; m.f = f; m.hp = o.hp || f.hp; m.kb = 0; m.kx = 0; m.ky = 0; m.flash = 0; m.dead = false; m.t = Math.random() * 6; }
+    if (o.type === "foe") { var f = FOES[o.kind] || FOES.murk; m.f = f; m.hp = (o.hp || f.hp) + (A.state.mode === "adult" ? 1 : 0); m.kb = 0; m.kx = 0; m.ky = 0; m.flash = 0; m.dead = false; m.t = Math.random() * 6; }
     return m;
   }
 
@@ -8705,6 +8919,7 @@ window.AOG = window.AOG || { data: {} };
     if (!gone && !m.back && dx * dx + dy * dy < 100) {
       if (A.flag("hasShield") && player.dir === OPPOSITE[m.dir]) {
         m.back = true; m.dir = OPPOSITE[m.dir]; m.pos = 0; m.span = 40 * T;
+        shieldT = 0.4;                                  // the Shield shows for a moment as it blocks
         puffs.push({ x: m.x, y: m.y, t: 0.4 });
         A.Audio.sfx("block");
         if (!A.flag("shieldTip")) { A.setFlag("shieldTip"); A.UI.toast(A.text("shield.tip"), 4600); }
@@ -8718,16 +8933,20 @@ window.AOG = window.AOG || { data: {} };
     return false;
   }
 
+  var HARD_BOSS = 1.15;      // Adult mode: boss hazards 15% faster, and they come 15% sooner
   function updateMovers(dt) {
+    var hard = !!challenge && A.state.mode === "adult";
     var cx = player.x + 8, cy = player.y + 8;
     for (var i = movers.length - 1; i >= 0; i--) {
       var m = movers[i], o = m.o;
+      /* Adult mode: boss-round hazards move a little faster (fog-creatures are already quicker). */
+      var dtm = (hard && m.temp && m.kind !== "foe") ? dt * HARD_BOSS : dt;
       if (!m.temp && !live(o)) continue;
-      if (m.gone > 0) { m.gone -= dt; continue; }
-      m.t += dt;
-      if (m.kind === "foe") { if (m.dead) continue; if (updateFoe(m, dt)) return; continue; }
+      if (m.gone > 0) { m.gone -= dtm; continue; }
+      m.t += dtm;
+      if (m.kind === "foe") { if (m.dead) continue; if (updateFoe(m, dtm)) return; continue; }
       if (m.kind === "pickup") {
-        m.life -= dt;
+        m.life -= dtm;
         var px = m.x + 8 - cx, py = m.y + 8 - cy;
         if (px * px + py * py < 120) {
           A.state.hp = Math.min(A.state.maxHp, A.state.hp + 1);
@@ -8736,23 +8955,23 @@ window.AOG = window.AOG || { data: {} };
         if (m.life <= 0) movers.splice(i, 1);
         continue;
       }
-      if (m.kind === "shooter") { updateShooter(m, dt); continue; }
-      if (m.kind === "dart") { if (m.cut) { movers.splice(i, 1); continue; } if (updateDart(m, i, dt)) return; continue; }
-      if (m.kind === "rain") { updateRain(m, dt); continue; }
-      if (m.kind === "rock") { if (updateRock(m, i, dt)) return; continue; }
+      if (m.kind === "shooter") { updateShooter(m, dtm); continue; }
+      if (m.kind === "dart") { if (m.cut) { movers.splice(i, 1); continue; } if (updateDart(m, i, dtm)) return; continue; }
+      if (m.kind === "rain") { updateRain(m, dtm); continue; }
+      if (m.kind === "rock") { if (updateRock(m, i, dtm)) return; continue; }
       if (m.kind === "roller") {
-        m.pos += m.sign * (o.speed || 36) * dt;
+        m.pos += m.sign * (o.speed || 36) * dtm;
         if (m.pos > m.span) { m.pos = m.span; m.sign = -1; } else if (m.pos < 0) { m.pos = 0; m.sign = 1; }
         m.x = m.sx + (o.axis === "v" ? 0 : m.pos); m.y = m.sy + (o.axis === "v" ? m.pos : 0);
       } else if (m.kind === "tangle") {
         /* A Tangle creeps toward you when you are close, but never strays far from its roots. */
         var tdx = player.x - m.x, tdy = player.y - m.y, td = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
         var hx = m.sx - m.x, hy = m.sy - m.y, hd = Math.sqrt(hx * hx + hy * hy);
-        var step = (o.speed || 14) * dt;
+        var step = (o.speed || 14) * dtm;
         if (td < (o.reach || 5) * T && hd < (o.leash || 3.5) * T) { m.x += tdx / td * step; m.y += tdy / td * step; }
         else if (hd > 1) { m.x += hx / hd * step; m.y += hy / hd * step; }
       } else if (m.kind === "gust") {
-        m.pos += (o.speed || 44) * dt;
+        m.pos += (o.speed || 44) * dtm;
         if (m.pos > m.span) { if (o.once) { movers.splice(i, 1); continue; } m.pos -= m.span; }
         var d = VEC[o.dir];
         m.x = m.sx + d[0] * m.pos; m.y = m.sy + d[1] * m.pos;
@@ -8774,7 +8993,7 @@ window.AOG = window.AOG || { data: {} };
      Touch each goal in turn while dodging. Resolves "ok", or "faint" if hearts run out. */
   W.challenge = function (spec) {
     return new Promise(function (resolve) {
-      challenge = { goals: (spec.goals || []).slice(), resolve: resolve, every: spec.every || 0, spawn: spec.spawn, clock: 0, n: 0, goalSpr: spec.goalSpr,
+      challenge = { goals: (spec.goals || []).slice(), resolve: resolve, every: (spec.every || 0) / (A.state.mode === "adult" ? HARD_BOSS : 1), spawn: spec.spawn, clock: 0, n: 0, goalSpr: spec.goalSpr,
                     waves: spec.waves || null, wave: 0, auto: A.TEST_SAFE && spec.auto !== false, autoT: 0 };
       (spec.movers || []).forEach(function (o) { o.temp = true; movers.push(makeMover(o)); });
       if (spec.spawn) addWave();
@@ -8881,6 +9100,8 @@ window.AOG = window.AOG || { data: {} };
     }
     if (tapMark) { tapMark.t -= dt; if (tapMark.t <= 0) tapMark = null; }
     if (shineT > 0) shineT -= dt;
+    if (liftT > 0) liftT -= dt;
+    if (shieldT > 0) shieldT -= dt;
     if (swingT > 0) swingT -= dt;
     if (pulseT >= 0) { pulseT += dt; if (pulseT > 0.6) pulseT = -1; }
     for (var i = puffs.length - 1; i >= 0; i--) { puffs[i].t -= dt; if (puffs[i].t <= 0) puffs.splice(i, 1); }
@@ -9039,6 +9260,9 @@ window.AOG = window.AOG || { data: {} };
       if (invuln > 0 && Math.floor(time * 14) % 2) continue;
       var walkFrame = player.moving ? Math.floor(player.walk * 8) % 2 : 0;
       S.draw(g, S.hero() + player.dir + "_" + walkFrame, player.x - cam.x, player.y - cam.y);
+      /* Shining: the lantern is held out in front, and the light comes from it. */
+      if (shieldT > 0) { var sa = SHIELD_AT[player.dir]; S.draw(g, "shield", player.x + sa[0] - cam.x, player.y + sa[1] - cam.y); }
+      if (liftT > 0) { var lp = LANTERN_AT[player.dir]; S.draw(g, "heldLantern", player.x + lp[0] - cam.x, player.y + lp[1] - cam.y); }
       if (swingT > 0) {
         var sv = VEC[player.dir];
         S.draw(g, "slash_" + player.dir, player.x + sv[0] * 13 - cam.x, player.y + sv[1] * 13 - cam.y);
@@ -9092,11 +9316,12 @@ window.AOG = window.AOG || { data: {} };
 
     var pcx = player.x + 8 - cam.x, pcy = player.y + 8 - cam.y;
     if (shineT > 0) {
+      var lq = LANTERN_AT[player.dir], lx = player.x + lq[0] + 2 - cam.x, ly = player.y + lq[1] + 4 - cam.y;
       var k = 1 - shineT / 0.35, r = W.shineRadius() * (0.3 + 0.7 * k);
-      g.beginPath(); g.arc(pcx, pcy, r, 0, Math.PI * 2);
+      g.beginPath(); g.arc(lx, ly, r, 0, Math.PI * 2);
       g.fillStyle = "rgba(255,236,150," + (0.28 * (1 - k)).toFixed(2) + ")";
       g.fill();
-      ring(g, pcx, pcy, r, "rgba(255,217,90," + (1 - k).toFixed(2) + ")", 2);
+      ring(g, lx, ly, r, "rgba(255,217,90," + (1 - k).toFixed(2) + ")", 2);
     }
     if (pulseT >= 0) {
       var pk = pulseT / 0.6;
@@ -9157,7 +9382,12 @@ window.AOG = window.AOG || { data: {} };
       shootersOut: movers.filter(function (m) { return m.kind === "shooter" && m.out; }).length,
       tanglesCut: movers.filter(function (m) { return m.kind === "tangle" && m.gone > 0; }).length,
       foes: movers.filter(function (m) { return m.kind === "foe" && !m.dead && (m.temp || live(m.o)); }).length,
-      foesCut: movers.filter(function (m) { return m.kind === "foe" && m.dead; }).length };
+      foesCut: movers.filter(function (m) { return m.kind === "foe" && m.dead; }).length,
+      foeList: movers.filter(function (m) { return m.kind === "foe" && !m.dead && (m.temp || live(m.o)); })
+        .map(function (m) { return { x: m.x, y: m.y, kind: m.o.kind, hp: m.hp }; }),
+      shieldShown: shieldT > 0,
+      pickups: movers.filter(function (m) { return m.kind === "pickup" && m.temp; }).length,
+      px: player.x, py: player.y, dir: player.dir };
   };
 })();
 
@@ -9178,11 +9408,37 @@ window.AOG = window.AOG || { data: {} };
   async function learn(id, title) {
     var isNew = !A.verseKnown(id);
     if (isNew) { A.setFlag("v_" + id); A.Audio.sfx("get"); }
-    var count = t("ui.verseCount", { n: A.countKnown(), m: A.data.verseOrder.length });
+    var count = t("ui.verseCount", { n: A.countKnown(), m: A.verseList().length });
     await U.verseCard(id, title || (isNew ? t("ui.newVerse") : A.data.verses[id].ref), isNew ? count + " " + t("ui.lanternBrighter") : null);
   }
 
-  function knownVerses() { return A.data.verseOrder.filter(A.verseKnown); }
+  /* A hidden heart. Kids mode: a whole heart. Adult mode: a piece of heart; two make a whole one. */
+  async function gotHeart(flag, key) {
+    A.setFlag(flag);
+    A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
+    A.Audio.sfx("fanfare");
+    var lines = [].concat(t(key));
+    if (A.isAdult()) lines[lines.length - 1] = t(A.heartsFound() % 2 ? "heart.piece1" : "heart.piece2");
+    await U.say(lines);
+  }
+
+  /* The fog comes back and a verse pushes it away. Adult mode asks for two verses,
+     chosen from everything in the Codex, not just the one from this chapter. */
+  async function reviewPuzzle(id) {
+    if (!A.isAdult()) { await U.fillPuzzle(id); return; }
+    var pool = A.shuffle(knownVerses().filter(function (v) { return v !== id; }));
+    await U.fillPuzzle(pool[0] || id);
+    await U.fillPuzzle(pool[1] || id);
+  }
+
+  /* Something on the map just changed (a road or a way out opened). Play the secret jingle
+     and leave the message up long enough to read. */
+  function pathOpened(key) {
+    A.Audio.sfx("secret");
+    U.toast(t(key), 5200);
+  }
+
+  function knownVerses() { return A.verseList().filter(A.verseKnown); }
 
   /* Ask a right-or-wrong question. The order of the answers is mixed each time.
      A wrong pick gives a hint and another try. There can be more than one wrong answer
@@ -9218,9 +9474,11 @@ window.AOG = window.AOG || { data: {} };
     var items = set[A.state.mode] || set.kids;
     return { items: items, ask: async function (i) {
       var item = items[i];
-      var others = A.shuffle(set.others.filter(function (id) { return id !== item.answer && A.verseKnown(id); })).slice(0, 2);
+      /* Kids: two other true verses from this boss's list. Adult: three, from the whole Codex. */
+      var pool = A.isAdult() ? knownVerses() : set.others;
+      var others = A.shuffle(pool.filter(function (id) { return id !== item.answer && A.verseKnown(id); })).slice(0, A.isAdult() ? 3 : 2);
       await U.answerRound(item, [item.answer].concat(others), t(roundKey, { n: i + 1, m: items.length }), set.foe);
-      await U.verseCard(item.answer, t("acc.answer"));
+      await learn(item.answer, t("acc.answer"));     // an Adult-only answer joins the Codex here
     } };
   }
 
@@ -9386,8 +9644,8 @@ window.AOG = window.AOG || { data: {} };
       await learn("eph4_25");
       await U.say(t("anna.truth2"));
       A.setFlag("truthTold");
-      A.Audio.sfx("open");
-      U.toast(t("toast.eastOpen"), 3000);
+      await U.say(t("anna.roadOpen"));            // a line you have to read, so nobody misses it
+      pathOpened("toast.eastOpen");
     },
 
     /* Michael's bakery: a warm word, and bread when you are worn down. */
@@ -9614,7 +9872,7 @@ window.AOG = window.AOG || { data: {} };
       A.setFlag("hasPlate");
       A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;      /* it guards the heart */
       A.Audio.sfx("fanfare");
-      U.toast(t("exit.open"), 3200);
+      pathOpened("exit.open");
       await U.say(t("plate.got"));
       await U.say(t("plate.fog"));
     },
@@ -9629,7 +9887,7 @@ window.AOG = window.AOG || { data: {} };
 
     reviewFog2: async function () {
       await U.say(t("review2.fog"));
-      await U.fillPuzzle(A.verseKnown("ps23_3") ? "ps23_3" : "prov4_23");
+      await reviewPuzzle(A.verseKnown("ps23_3") ? "ps23_3" : "prov4_23");
       A.setFlag("review2Done");
       A.Audio.sfx("secret");
       await U.say(t("review2.done"));
@@ -9651,19 +9909,9 @@ window.AOG = window.AOG || { data: {} };
       await U.say(t("sheep.found"));
     },
 
-    heartMeadow: async function () {
-      A.setFlag("heartMeadow");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.found"));
-    },
+    heartMeadow: async function () { await gotHeart("heartMeadow", "heart.found"); },
 
-    heartCanyon: async function () {
-      A.setFlag("heartCanyon");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.found"));
-    },
+    heartCanyon: async function () { await gotHeart("heartCanyon", "heart.found"); },
 
     talkTavi: async function () {
       if (!A.flag("peaceTalk") && !A.flag("strifeDone")) { await U.say(t("kidE.talk")); return; }
@@ -9737,12 +9985,7 @@ window.AOG = window.AOG || { data: {} };
       }
     },
 
-    heartSnow: async function () {
-      A.setFlag("heartSnow");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.found"));
-    },
+    heartSnow: async function () { await gotHeart("heartSnow", "heart.found"); },
 
     chapelDoor: async function () {
       await U.say(t("chapel.door"));
@@ -9776,7 +10019,7 @@ window.AOG = window.AOG || { data: {} };
       await U.orderPuzzle("eph6_16", { help: t("shield.help") });
       A.setFlag("hasShield");
       A.Audio.sfx("fanfare");
-      U.toast(t("exit.open"), 3200);
+      pathOpened("exit.open");
       await U.say(t("shield.got"));
       await U.say(t("shield.volley"));
     },
@@ -9840,12 +10083,7 @@ window.AOG = window.AOG || { data: {} };
       await learn("isa26_3");
     },
 
-    heartPeak: async function () {
-      A.setFlag("heartPeak");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.peak"));
-    },
+    heartPeak: async function () { await gotHeart("heartPeak", "heart.peak"); },
 
     mineDoor: async function () {
       await U.say(t("mine.door"));
@@ -9890,7 +10128,7 @@ window.AOG = window.AOG || { data: {} };
       await U.orderPuzzle("eph6_17", { help: t("helmet.help") });
       A.setFlag("hasHelmet");
       A.Audio.sfx("fanfare");
-      U.toast(t("exit.open"), 3200);
+      pathOpened("exit.open");
       await U.say(t("helmet.got"));
       await U.say(t("helmet.out"));
     },
@@ -9945,12 +10183,7 @@ window.AOG = window.AOG || { data: {} };
       W.place(24, 14, "down");
     },
 
-    heartWood: async function () {
-      A.setFlag("heartWood");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.wood"));
-    },
+    heartWood: async function () { await gotHeart("heartWood", "heart.wood"); },
 
     builderScroll: async function () {
       await U.say(t("builder.scroll"));
@@ -10010,7 +10243,7 @@ window.AOG = window.AOG || { data: {} };
       A.Audio.sfx("puff");
       A.Audio.music(W.mapMusic());
       await U.say(t("twister.end"));
-      U.toast(t("exit.open"), 3200);
+      pathOpened("exit.open");
     },
 
     /* ---------- Chapter 7: Lookout Hill ---------- */
@@ -10037,12 +10270,7 @@ window.AOG = window.AOG || { data: {} };
       await U.say(t("deacon.found"));
     },
 
-    heartHill: async function () {
-      A.setFlag("heartHill");
-      A.state.maxHp = A.maxHearts(); A.state.hp = A.state.maxHp;
-      A.Audio.sfx("fanfare");
-      await U.say(t("heart.hill"));
-    },
+    heartHill: async function () { await gotHeart("heartHill", "heart.hill"); },
 
     towerDoor: async function () {
       await U.say(t("tower.door"));
@@ -10087,7 +10315,7 @@ window.AOG = window.AOG || { data: {} };
       await U.say(t("fog.r2"));
       await skillRound(fogSwarm, "fog.r2done");
       await U.say(t("fog.r3"));
-      var lies = A.data.fogLies.kids;
+      var lies = A.data.fogLies[A.state.mode] || A.data.fogLies.kids;
       for (var j = 0; j < lies.length; j++) if (!A.verseKnown(lies[j].answer)) await learn(lies[j].answer, t("fog.remember"));
       var rounds = await lieRounds(A.data.fogLies, "fog.round");
       for (var i = 0; i < rounds.items.length; i++) await rounds.ask(i);
@@ -10115,7 +10343,7 @@ window.AOG = window.AOG || { data: {} };
 
     reviewFog6: async function () {
       await U.say(t("review6.fog"));
-      await U.fillPuzzle(A.verseKnown("isa40_8") ? "isa40_8" : "matt4_4");
+      await reviewPuzzle(A.verseKnown("isa40_8") ? "isa40_8" : "matt4_4");
       A.setFlag("review6Done");
       A.Audio.sfx("secret");
       await U.say(t("review6.done"));
@@ -10123,7 +10351,7 @@ window.AOG = window.AOG || { data: {} };
 
     reviewFog5: async function () {
       await U.say(t("review5.fog"));
-      await U.fillPuzzle(A.verseKnown("ps27_1") ? "ps27_1" : "isa41_10");
+      await reviewPuzzle(A.verseKnown("ps27_1") ? "ps27_1" : "isa41_10");
       A.setFlag("review5Done");
       A.Audio.sfx("secret");
       await U.say(t("review5.done"));
@@ -10131,7 +10359,7 @@ window.AOG = window.AOG || { data: {} };
 
     reviewFog4: async function () {
       await U.say(t("review4.fog"));
-      await U.fillPuzzle(A.verseKnown("heb11_1") ? "heb11_1" : "ps56_3");
+      await reviewPuzzle(A.verseKnown("heb11_1") ? "heb11_1" : "ps56_3");
       A.setFlag("review4Done");
       A.Audio.sfx("secret");
       await U.say(t("review4.done"));
@@ -10186,7 +10414,7 @@ window.AOG = window.AOG || { data: {} };
       await U.orderPuzzle("eph6_15", { help: t("shoes.help") });
       A.setFlag("hasShoes");
       A.Audio.sfx("fanfare");
-      U.toast(t("exit.open"), 3200);
+      pathOpened("exit.open");
       await U.say(t("shoes.got"));
     },
 
@@ -10213,7 +10441,7 @@ window.AOG = window.AOG || { data: {} };
 
     reviewFog3: async function () {
       await U.say(t("review3.fog"));
-      await U.fillPuzzle(A.verseKnown("rom8_1") ? "rom8_1" : "prov15_1");
+      await reviewPuzzle(A.verseKnown("rom8_1") ? "rom8_1" : "prov15_1");
       A.setFlag("review3Done");
       A.Audio.sfx("secret");
       await U.say(t("review3.done"));
@@ -10224,7 +10452,7 @@ window.AOG = window.AOG || { data: {} };
       await U.say(t("review.fog"));
       var pool = knownVerses().filter(function (id) { return id !== "eph6_14"; });
       var id = pool.indexOf("eph4_25") >= 0 ? "eph4_25" : pool[0];
-      await U.fillPuzzle(id);
+      await reviewPuzzle(id);
       A.setFlag("reviewDone");
       A.Audio.sfx("secret");
       await U.say(t("review.done"));
@@ -10343,10 +10571,25 @@ window.AOG = window.AOG || { data: {} };
     }
   };
 
+  /* Is the player arriving next to a staircase (or leaving by one)? Then the stairs sound plays. */
+  function arrivesByStairs(to, tx, ty) {
+    var objs = (A.data.maps[A.state.map].objects || []).concat(A.data.maps[to].objects || []);
+    var px = W.tileX(), py = W.tileY();
+    return objs.some(function (o) {
+      if (o.spr !== "stairs") return false;
+      var near = (Math.abs(o.x - px) + Math.abs(o.y - py) <= 1 && A.data.maps[A.state.map].objects.indexOf(o) >= 0) ||
+                 (Math.abs(o.x - tx) + Math.abs(o.y - ty) <= 1 && A.data.maps[to].objects.indexOf(o) >= 0);
+      return near;
+    });
+  }
+
   G.travel = async function (to, tx, ty, dir) {
     if (busy) return;
     busy = true; W.hold(1);
     try {
+      /* Going in or out of a building, cave or dungeon makes a sound; walking between outdoor places does not. */
+      var from = A.data.maps[A.state.map] || {}, dest = A.data.maps[to] || {};
+      if (!(from.outdoor && dest.outdoor)) A.Audio.sfx(arrivesByStairs(to, tx, ty) ? "stairs" : "door");
       await W.fadeTo(1);
       W.load(to, tx, ty, dir);
       A.Save.store();
@@ -10544,7 +10787,7 @@ window.AOG = window.AOG || { data: {} };
   function chooseMode() {
     menu(t("ui.chooseMode"), [
       [label2(t("ui.modeKids"), t("ui.modeKidsSub")), function () { chooseHero("kids"); }, "primary"],
-      [label2(t("ui.modeAdult"), t("ui.comingSoon")), function () {}, "", true],
+      [label2(t("ui.modeAdult"), t("ui.modeAdultSub")), function () { chooseHero("adult"); }],
       [t("ui.back"), function (l) { l.close(); }]
     ], { onBack: function (l) { l.close(); } });
   }
@@ -10646,7 +10889,7 @@ window.AOG = window.AOG || { data: {} };
     A.Save.store();
     menu(t(W.map().name), [
       [t("ui.resume"), function (l) { l.close(); }, "primary"],
-      [t("ui.codex") + "  (" + A.countKnown() + "/" + A.data.verseOrder.length + ")", function () { codex(); }],
+      [t("ui.codex") + "  (" + A.countKnown() + "/" + A.verseList().length + ")", function () { codex(); }],
       [t("ui.armor"), function () { armor(); }],
       [t("ui.saveCode"), function () { saveCode(); }],
       [t("ui.settings"), function () { settings(); }],
@@ -10659,7 +10902,7 @@ window.AOG = window.AOG || { data: {} };
     var p = U.panel(), layer;
     p.appendChild(h("h2", { text: t("ui.codexTitle") }));
     p.appendChild(h("p", { class: "small", text: t("ui.codexHelp") }));
-    A.data.verseOrder.forEach(function (id) {
+    A.verseList().forEach(function (id) {
       var v = A.data.verses[id];
       if (A.verseKnown(id)) {
         p.appendChild(U.button(v.ref, function () { codexVerse(id); }));
@@ -10751,6 +10994,28 @@ window.AOG = window.AOG || { data: {} };
     layer = U.open(p, { onBack: function () { layer.close(); } });
   }
 
+  /* A volume slider from 0 to 10, with - and + buttons for keyboards and controllers. */
+  function volumeRow(key, label) {
+    var s = A.Save.settings;
+    var range = h("input", { type: "range", min: "0", max: "10", step: "1", class: "vol" });
+    range.value = String(s[key]);
+    range.setAttribute("aria-label", label);
+    range.setAttribute("data-vol", key);
+    var num = h("span", { class: "vol-num", text: String(s[key]) });
+    function set(v) {
+      s[key] = Math.max(0, Math.min(10, v));
+      range.value = String(s[key]); num.textContent = String(s[key]);
+      A.Audio.setVolumes(s.musicVol / 10, s.sfxVol / 10);
+      if (key === "sfxVol") A.Audio.sfx("get");      // a sample, so you hear the new level
+      A.Save.storeSettings();
+    }
+    range.addEventListener("input", function () { set(+range.value); });
+    var minus = U.button("\u2212", function () { set(s[key] - 1); }, "vol-btn");
+    var plus = U.button("+", function () { set(s[key] + 1); }, "vol-btn");
+    minus.setAttribute("aria-label", label + " down"); plus.setAttribute("aria-label", label + " up");
+    return h("div", { class: "vol-row" }, h("span", { class: "vol-label", text: label }), minus, range, plus, num);
+  }
+
   function settings() {
     var s = A.Save.settings, layer;
     var styles = ["both", "joystick", "tap"];
@@ -10774,6 +11039,8 @@ window.AOG = window.AOG || { data: {} };
     }
     paint();
     p.appendChild(soundBtn);
+    p.appendChild(volumeRow("musicVol", t("ui.musicVol")));
+    p.appendChild(volumeRow("sfxVol", t("ui.sfxVol")));
     p.appendChild(styleBtn);
     p.appendChild(U.button(t("ui.padButtons"), function () { remapPad(); }));
     p.appendChild(U.button(t("ui.back"), function () { layer.close(); }, "primary"));
@@ -10818,7 +11085,7 @@ window.AOG = window.AOG || { data: {} };
       A.Audio.music(chapter === 7 ? "crownHim" : "saints");
       p.appendChild(h("div", { class: "center" }, sprite(A.Sprites.hero() + "down_0", 4), sprite(icon, 4)));
       p.appendChild(h("h2", { class: "center", text: t(k + "title") }));
-      p.appendChild(h("p", { text: t(k + "body", { n: A.countKnown(), m: A.data.verseOrder.length, s: A.secretsFound(), sm: A.data.secretFlags.length }) }));
+      p.appendChild(h("p", { text: t(k + "body", { n: A.countKnown(), m: A.verseList().length, s: A.secretsFound(), sm: A.data.secretFlags.length }) }));
       p.appendChild(h("p", { text: t(k + "next") }));
       p.appendChild(h("p", { class: "small", text: t("ui.saveCodeHelp") }));
       codeBlock(p);
@@ -10867,42 +11134,11 @@ window.AOG = window.AOG || { data: {} };
 
 </script>
 <script>
-/*
- * PREVIEW BUILD (Chapters 1 to 4). Only tools/build-demo.py loads this file; the full game never does.
- * It closes the roads to Chapters 5, 6 and 7 with "coming soon" fog, and changes a few lines of text.
- * Save codes from the preview keep working in the full game.
- *
- * FEEDBACK: put a web address or email here and it appears on the final screen.
- */
-(function () {
-  var A = window.AOG;
-  var FEEDBACK = "info@lifewaych.com";
-
-  A.DEMO = true;
-  var T = A.data.text.kids;
-  T["ui.subtitle"] = "Preview: Chapters 1 to 4";
-  T["fog.soon"] = "COMING SOON! This road leads to the rest of the adventure. Thanks for playing the preview!";
-  T["end4.next"] = "That is the end of the preview! Three more chapters are coming: the Helmet of Salvation, the Sword of the Spirit, and the evil day. Your save code will carry on into the full game.";
-  T["end4.thanks"] = "Thank you for playing the preview of Armor of God Quest! We would love to hear what you think: what was fun, what was confusing, and anything that broke." +
-    (FEEDBACK ? " Send it to: " + FEEDBACK : " Tell the person who shared this game with you.");
-  T["elder.goPeak"] = [["Elder Joel", "Four pieces of the armor! That is the end of this part of the story. The roads beyond are still covered in fog... for now. Come back when the next chapters are ready."]];
-
-  /* Close every road that leads past Chapter 4, whatever save code is used. */
-  var closed = { "!ended4": 1, "!ended5": 1, "!ended6": 1 };
-  Object.keys(A.data.maps).forEach(function (id) {
-    (A.data.maps[id].objects || []).forEach(function (o) {
-      if (o.type === "fog" && closed[o.when]) { delete o.when; o.key = "fog.soon"; delete o.script; }
-    });
-  });
-})();
-
-</script>
-<script>
 /* Start-up, screen layout, and the main loop. */
 (function () {
   "use strict";
   var A = window.AOG;
-  A.VERSION = "0.9.5" + (A.DEMO ? " preview" : "");
+  A.VERSION = "1.1" + (A.DEMO ? " preview" : "");
 
   var canvas, ctx, last = 0;
 
@@ -10963,6 +11199,7 @@ window.AOG = window.AOG || { data: {} };
 
     A.Save.loadSettings();
     A.Audio.setMuted(A.Save.settings.mute);
+    A.Audio.setVolumes(A.Save.settings.musicVol / 10, A.Save.settings.sfxVol / 10);
     A.Sprites.init();
     A.UI.init();
     A.Input.init();
