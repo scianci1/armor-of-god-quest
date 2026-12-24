@@ -1214,6 +1214,7 @@ AOG.data.verseItems = {
  * These use verse ids, not wording, so they do not depend on the translation.
  */
 AOG.data.accusations = {
+  foe: { name: "Accusation", spr: "accusation0", scale: 3 },
   kids: [
     { lie: "You did something wrong. God will never forgive you.", answer: "1john1_9", hint: "What does God do when we confess?" },
     { lie: "You are guilty. You will always be guilty.", answer: "rom8_1", hint: "What is there none of, for those who are in Christ Jesus?" },
@@ -1233,6 +1234,7 @@ AOG.data.accusations = {
  * verse about peace. Same rules as Accusation.
  */
 AOG.data.strife = {
+  foe: { name: "Strife", spr: "strife0", scale: 2 },
   kids: [
     { lie: "They started it. So you get to stay angry. Forever, if you like!", answer: "rom12_18", hint: "What does God ask of us, as far as it depends on us?" },
     { lie: "Say it louder! Say it meaner! That is how you win.", answer: "prov15_1", hint: "What kind of answer turns anger away?" },
@@ -1252,6 +1254,7 @@ AOG.data.strife = {
  * a verse about faith or light. Same rules as Accusation and Strife.
  */
 AOG.data.longNight = {
+  foe: { name: "The Long Night", spr: "longNight0", scale: 2 },
   kids: [
     { lie: "If you cannot see God, He is not there. Be sensible!", answer: "heb11_1", hint: "Faith is the certainty of what we do not ...?" },
     { lie: "It has been dark for so long. Morning is never coming.", answer: "ps30_5", hint: "What comes in the morning?" },
@@ -1268,6 +1271,7 @@ AOG.data.longNight = {
 /* Dread (Chapter 5), a thundercloud who is sure that something terrible is about to happen.
    Each worry is answered with a verse about God's help, God's peace, and God being in charge. */
 AOG.data.dread = {
+  foe: { name: "Dread", spr: "dread0", scale: 2 },
   kids: [
     { lie: "Something awful is about to happen. It is ALWAYS about to happen. You are on your own.", answer: "isa41_10", hint: "What does God say to the afraid? Do not fear, for I am ...?" },
     { lie: "Worry about everything! Worrying is basically a job. You are very good at it.", answer: "phil4_7", hint: "What kind of peace guards your heart and your mind?" },
@@ -5774,6 +5778,16 @@ window.AOG = window.AOG || { data: {} };
       var rows = ["01100110", "10011001", "10000001", "10000001", "01000010", "00100100", "00011000", "00000000"];
       rows.forEach(function (r, y) { for (var x = 0; x < 8; x++) if (r[x] === "1") p.dot(x, y, "#f4e6da"); });
     });
+    /* Half a heart: the left half full, the right half empty. */
+    make("heartHalf", 8, 8, function (p) {
+      var full = ["01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000", "00000000"];
+      var empty = ["01100110", "10011001", "10000001", "10000001", "01000010", "00100100", "00011000", "00000000"];
+      for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
+        if (x < 4 && full[y][x] === "1") p.dot(x, y, "#e8463c");
+        else if (x >= 4 && empty[y][x] === "1") p.dot(x, y, "#f4e6da");
+      }
+      p.dot(1, 1, "#ffb0a8"); p.dot(2, 1, "#ffb0a8");
+    });
     make("belt", 14, 8, function (p) {
       p.rect(0, 2, 14, 4, C.ink); p.rect(0, 3, 14, 2, "#a8642c");
       p.rect(5, 1, 4, 6, C.ink); p.rect(5, 2, 4, 4, C.gold); p.rect(6, 3, 2, 2, C.goldD);
@@ -6057,7 +6071,11 @@ window.AOG = window.AOG || { data: {} };
   function dogB(rows) {
     return rows.slice(0, 13).concat([rows[13].replace("kbbkkkkbbk", "kbbkkkkkkk").replace("kbbkkkbbk", "kbbkkkkkk"), rows[14].replace("kbbk..kbbk", "kbbk..kkk."), rows[15].replace("kk....kk", "kk......")]);
   }
-  var DOG_ROWS = { down: [DOG_DOWN, dogB(DOG_DOWN)], up: [DOG_UP, dogB(DOG_UP)], side: [DOG_SIDE, dogB(DOG_SIDE)] };
+  /* Side view walking: front leg reaches forward and back leg pushes back, so both legs move. */
+  function dogStride(rows) {
+    return rows.slice(0, 13).concat(["...kbbkkkkkbbk..", "...kbbk....kbbk.", "....kk......kk.."]);
+  }
+  var DOG_ROWS = { down: [DOG_DOWN, dogB(DOG_DOWN)], up: [DOG_UP, dogB(DOG_UP)], side: [DOG_SIDE, dogStride(DOG_SIDE)] };
 
   var HEROES = S.HEROES = [
     { name: "Tina", style: "ponytail", outfit: "polka", s: "#f2c79b", h: "#4a2c1c", t: "#d0343a", y: "#a8262c", z: "#fbf6ee", c: "#fbf6ee", b: "#f4e6da" },
@@ -8358,6 +8376,7 @@ window.AOG = window.AOG || { data: {} };
   var path = null, pathGoal = null, tapMark = null;
   var LANTERN_AT = { down: [11, 7], up: [1, 4], right: [13, 6], left: [-1, 6] };   // where the lantern is held, by facing
   var SHIELD_AT = { down: [3, 10], up: [3, -4], right: [10, 4], left: [-4, 4] };     // where the Shield shows when it blocks
+  var gustCool = 0;
   var invuln = 0, shineT = 0, liftT = 0, shieldT = 0, shineCool = 0, pulseT = -1, bumpArmed = true;
   var swingT = 0, cutHere = {};        /* the Sword's swing, and brambles cut since arriving here */
   var cam = { x: 0, y: 0 }, darkCv = null;
@@ -8776,7 +8795,7 @@ window.AOG = window.AOG || { data: {} };
       if (hd > lim) { w.x = w.hx + hx / hd * lim; w.y = w.hy + hy / hd * lim; }
 
       if (dist < 11 && invuln <= 0) {
-        invuln = 1.6;
+        invuln = hurtGrace();
         w.x = w.hx; w.y = w.hy;
         path = null; pathGoal = null;
         A.state.hp = Math.max(0, A.state.hp - 1);
@@ -8815,11 +8834,15 @@ window.AOG = window.AOG || { data: {} };
     return m;
   }
 
-  function hurt() {
+  /* After a hit you blink and can't be hurt again for a moment.
+     Kids mode: 1.6 seconds (forgiving). Adult mode: 1 second, so you can't just walk through things. */
+  function hurtGrace() { return A.state.mode === "adult" ? 1.0 : 1.6; }
+
+  function hurt(amount) {
     if (invuln > 0 || A.TEST_SAFE) return;
-    invuln = 1.6;
+    invuln = hurtGrace();
     path = null; pathGoal = null;
-    A.state.hp = Math.max(0, A.state.hp - 1);
+    A.state.hp = Math.max(0, A.state.hp - (amount || 1));
     A.Audio.sfx("hurt");
     if (A.state.hp <= 0 && !A.Game.useRoll()) {
       if (challenge) endChallenge("faint"); else A.Game.faint();
@@ -8834,9 +8857,19 @@ window.AOG = window.AOG || { data: {} };
     if (A.flag("hasPlate") && (!m.temp || m.o.firm)) { m.gone = 4; return; }
     var d = VEC[m.o.dir], tx = W.tileX(), ty = W.tileY(), n = 0;
     while (n < 2 && canEnter(tx + d[0], ty + d[1]) && !(W.objectAt(tx + d[0], ty + d[1]) || {}).type) { tx += d[0]; ty += d[1]; n++; }
-    path = null; pathGoal = null; invuln = 0.5;
+    path = null; pathGoal = null;
+    gustCool = 0.3;            // the same gust can't shove twice, but the next one can (no free walk through the wind)
     player.x = W.tileX() * T; player.y = W.tileY() * T;
     if (n) startStep(tx, ty);
+    /* Adult mode: a gust that pushes you also costs half a heart. Kids mode: just the push. */
+    if (A.state.mode === "adult" && invuln <= 0) {
+      invuln = hurtGrace();
+      A.state.hp = Math.max(0, A.state.hp - 0.5);
+      A.Audio.sfx("hurt");
+      if (A.state.hp <= 0 && !A.Game.useRoll()) {
+        if (challenge) endChallenge("faint"); else A.Game.faint();
+      }
+    }
     if (!A.flag("gustTip")) { A.setFlag("gustTip"); A.UI.toast(A.text("gust.tip"), 4200); }
   }
 
@@ -8980,9 +9013,11 @@ window.AOG = window.AOG || { data: {} };
         m.x = m.sx + Math.cos(a) * r; m.y = m.sy + Math.sin(a) * r * (o.squash || 1);
       }
       var dx = m.x + 8 - cx, dy = m.y + 8 - cy;
-      if (dx * dx + dy * dy < 100 && invuln <= 0) {
-        if (m.kind === "gust") shove(m); else hurt();
-        if (hold > 0 || !W.ready) return;
+      if (dx * dx + dy * dy < 100) {
+        var hit = false;
+        if (m.kind === "gust") { if (gustCool <= 0) { shove(m); hit = true; } }
+        else if (invuln <= 0) { hurt(); hit = true; }
+        if (hit && (hold > 0 || !W.ready)) return;
       }
     }
   }
@@ -9102,6 +9137,7 @@ window.AOG = window.AOG || { data: {} };
     if (shineT > 0) shineT -= dt;
     if (liftT > 0) liftT -= dt;
     if (shieldT > 0) shieldT -= dt;
+    if (gustCool > 0) gustCool -= dt;
     if (swingT > 0) swingT -= dt;
     if (pulseT >= 0) { pulseT += dt; if (pulseT > 0.6) pulseT = -1; }
     for (var i = puffs.length - 1; i >= 0; i--) { puffs[i].t -= dt; if (puffs[i].t <= 0) puffs.splice(i, 1); }
@@ -9365,7 +9401,7 @@ window.AOG = window.AOG || { data: {} };
     hw += rolls * 10;
     g.fillStyle = "rgba(23,19,43,0.6)";
     g.fillRect(2, 2, hw + 4, 12);
-    for (i = 0; i < st.maxHp; i++) S.draw(g, i < st.hp ? "heart1" : "heart0", 4 + i * 9, 4);
+    for (i = 0; i < st.maxHp; i++) S.draw(g, st.hp >= i + 1 ? "heart1" : st.hp >= i + 0.5 ? "heartHalf" : "heart0", 4 + i * 9, 4);
     var gx = 4 + st.maxHp * 9 + 3;
     gear.forEach(function (q) { if (A.flag(q[0])) { S.draw(g, q[1], gx, 4); gx += q[2]; } });
     for (i = 0; i < rolls; i++) { S.draw(g, "roll", gx, 4); gx += 10; }
@@ -9385,7 +9421,7 @@ window.AOG = window.AOG || { data: {} };
       foesCut: movers.filter(function (m) { return m.kind === "foe" && m.dead; }).length,
       foeList: movers.filter(function (m) { return m.kind === "foe" && !m.dead && (m.temp || live(m.o)); })
         .map(function (m) { return { x: m.x, y: m.y, kind: m.o.kind, hp: m.hp }; }),
-      shieldShown: shieldT > 0,
+      shieldShown: shieldT > 0, invuln: invuln, gustCool: gustCool,
       pickups: movers.filter(function (m) { return m.kind === "pickup" && m.temp; }).length,
       px: player.x, py: player.y, dir: player.dir };
   };
@@ -11138,7 +11174,7 @@ window.AOG = window.AOG || { data: {} };
 (function () {
   "use strict";
   var A = window.AOG;
-  A.VERSION = "1.1" + (A.DEMO ? " preview" : "");
+  A.VERSION = "1.2" + (A.DEMO ? " preview" : "");
 
   var canvas, ctx, last = 0;
 
