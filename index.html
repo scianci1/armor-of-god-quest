@@ -5043,7 +5043,7 @@ window.AOG = window.AOG || { data: {} };
   var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
   var S = A.Save = {
-    settings: { mute: false, musicVol: 7, sfxVol: 8, style: "both", padMaps: {}, installTipShown: false }
+    settings: { mute: false, musicVol: 6, sfxVol: 8, mixVer: 2, style: "both", padMaps: {}, installTipShown: false }
   };
 
   function ls() {
@@ -5080,6 +5080,9 @@ window.AOG = window.AOG || { data: {} };
       if (raw) {
         var o = JSON.parse(raw), k;
         for (k in o) S.settings[k] = o[k];
+        /* v1.3 turned the music down underneath the sliders. Anyone with an older saved setting
+           starts again at the new default once, so nobody gets blasted. */
+        if (o.mixVer !== 2) { S.settings.musicVol = 6; S.settings.mixVer = 2; }
       }
     } catch (e) { /* storage unavailable: keep defaults */ }
   };
@@ -5224,7 +5227,7 @@ window.AOG = window.AOG || { data: {} };
         master.gain.value = Au.muted ? 0 : 0.5;
         master.connect(Au.ctx.destination);
         musicGain = Au.ctx.createGain();
-        musicGain.gain.value = 0.5 * Au.musicVol;
+        musicGain.gain.value = musicLevel();
         musicGain.connect(master);
         sfxGain = Au.ctx.createGain();
         sfxGain.gain.value = Au.sfxVol;
@@ -5267,10 +5270,15 @@ window.AOG = window.AOG || { data: {} };
   };
 
   /* Music and sound-effect volumes, each 0 to 1 (Settings shows them as 0 to 10). */
+  /* Music sits under the sound effects: slider 6 is about where the old slider 2 was, 10 is about the old 5,
+     and the steps follow a curve so each notch sounds like an even step to the ear. */
+  function musicLevel() { return 0.25 * Math.pow(Au.musicVol, 1.5); }
+  Au.musicLevel = musicLevel;
+
   Au.setVolumes = function (music, sfx) {
     Au.musicVol = Math.max(0, Math.min(1, music));
     Au.sfxVol = Math.max(0, Math.min(1, sfx));
-    if (musicGain) musicGain.gain.value = 0.5 * Au.musicVol;
+    if (musicGain) musicGain.gain.value = musicLevel();
     if (sfxGain) sfxGain.gain.value = Au.sfxVol;
   };
 
@@ -5470,6 +5478,63 @@ window.AOG = window.AOG || { data: {} };
   }
 
   /* Switch to a named track from data/music.js. The same name twice does nothing. */
+  /* ---------------- voices: the little "speech" sounds as words type out ----------------
+     A voice has a base pitch, how far the pitch wanders (spread), a short slide into each blip,
+     a wave shape, and how fast the words come (cps = letters per second). */
+  Au.VOICES = {
+    plain:  { wave: "square", len: 0.06, vol: 0.05, base: 70, spread: 3, slideFrom: 2, every: 2, cps: 42, comma: 0.16, stop: 0.38 },
+    elder:  { wave: "square", len: 0.075, vol: 0.05, base: 58, spread: 2, slideFrom: 1.5, every: 2, cps: 34, comma: 0.2, stop: 0.45, filter: 1600 },
+    child:  { wave: "square", len: 0.045, vol: 0.045, base: 80, spread: 4, slideFrom: 2.5, every: 2, cps: 52, comma: 0.12, stop: 0.3 },
+    soft:   { wave: "triangle", len: 0.07, vol: 0.12, base: 72, spread: 3, slideFrom: 2, every: 2, cps: 40, comma: 0.16, stop: 0.38 },
+    narr:   { wave: "triangle", len: 0.035, vol: 0.07, base: 67, spread: 0, every: 3, cps: 46, comma: 0.12, stop: 0.3 },
+    low:    { wave: "square", len: 0.08, vol: 0.045, base: 52, spread: 2, slideFrom: -1.5, every: 2, cps: 32, comma: 0.2, stop: 0.45, filter: 1100 },
+    goat:   { wave: "sawtooth", len: 0.11, vol: 0.025, base: 64, spread: 2, slideFrom: 3, every: 3, cps: 32, comma: 0.2, stop: 0.45, vib: 14, filter: 1800 },
+    dog:    { bark: true, cps: 30, comma: 0.2, stop: 0.4 }
+  };
+  Au.voiceBlip = function (v, midiNote) {
+    if (!Au.ctx || Au.muted) return;
+    if (v.bark) { Au.bark(); return; }
+    var c = Au.ctx, when = c.currentTime + 0.005, o = c.createOscillator(), g = c.createGain(), node = g;
+    var f0 = 440 * Math.pow(2, (midiNote - 69) / 12);
+    o.type = v.wave;
+    o.frequency.setValueAtTime(f0 * Math.pow(2, (v.slideFrom || 0) / 12), when);
+    o.frequency.exponentialRampToValueAtTime(f0, when + v.len * 0.6);
+    if (v.vib) {
+      var l = c.createOscillator(), lg = c.createGain();
+      l.frequency.value = v.vib; lg.gain.value = f0 * 0.04;
+      l.connect(lg); lg.connect(o.frequency); l.start(when); l.stop(when + v.len + 0.02);
+    }
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(v.vol, when + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + v.len);
+    o.connect(g);
+    if (v.filter) {
+      var fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.Q.value = 4;
+      fl.frequency.setValueAtTime(v.filter * 1.6, when); fl.frequency.exponentialRampToValueAtTime(v.filter, when + v.len);
+      g.connect(fl); node = fl;
+    }
+    node.connect(sfxGain);
+    o.start(when); o.stop(when + v.len + 0.02);
+  };
+  /* A short soft "wuf" (Ruger) */
+  Au.bark = function () {
+    if (!Au.ctx || Au.muted) return;
+    var c = Au.ctx, when = c.currentTime + 0.005, n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(c.sampleRate * 0.12), c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    n.buffer = b;
+    var f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 600; f.Q.value = 3;
+    var g = c.createGain(); g.gain.value = 0.5; n.connect(f); f.connect(g); g.connect(sfxGain); n.start(when);
+    var o = c.createOscillator(), og = c.createGain(); o.type = "triangle";
+    o.frequency.setValueAtTime(260, when); o.frequency.exponentialRampToValueAtTime(150, when + 0.1);
+    og.gain.setValueAtTime(0.18, when); og.gain.exponentialRampToValueAtTime(0.0001, when + 0.12);
+    o.connect(og); og.connect(sfxGain); o.start(when); o.stop(when + 0.14);
+  };
+  /* A single goat bleat, for lines about Deacon and his cousins */
+  Au.bleat = function () {
+    var v = Au.VOICES.goat;
+    Au.voiceBlip({ wave: v.wave, len: 0.32, vol: 0.03, slideFrom: 4, vib: 16, filter: 1800 }, 62);
+  };
+
   Au.music = function (name) {
     if (Au.track === name) return;
     var tracks = (A.data.music && A.data.music.tracks) || {};
@@ -7903,9 +7968,63 @@ window.AOG = window.AOG || { data: {} };
       textEl.textContent = "";
       choicesEl.textContent = "";
       moreEl.hidden = true;
-      say = { full: String(text), n: 0, resolve: resolve, name: name || "" };
+      say = { full: String(text), n: 0, t: 0, resolve: resolve, name: name || "" };
+      planVoice(say);
       refreshBody();
     });
+  }
+
+  /* ---------------- voices ----------------
+     Who sounds like what. Anyone not listed gets the plain voice, nudged a little higher or lower
+     by their name, so two people never sound quite the same. */
+  var VOICE_OF = {
+    "Elder Joel": "elder", "The Hermit": "elder", "Professor Hoot": "elder", "Mayor Whitefrost": "elder", "Farmer Lyle": "elder",
+    "Pip": "child", "Tobias": "child", "Anna": "child", "Austin": "child", "Pim": "child", "Dot": "child", "Tavi": "child",
+    "Wren": "child", "Nell": "child",
+    "Mabel": "soft", "Hazel": "soft", "Rosa": "soft", "Julianna": "soft",
+    "The Fog": "low", "The Twister": "low", "Dread": "low", "Long Night": "low", "Confusion": "low", "Accusation": "low",
+    "Whisper": "low", "Strife": "low",
+    "Ruger": "dog", "Deacon": "goat"
+  };
+  function nameShift(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffff;
+    return (h % 9) - 4;          // -4 to +4 semitones
+  }
+  /* Work out when each letter appears and which letters make a sound, with the pitch of each. */
+  function planVoice(s) {
+    var line = s.full, name = s.name;
+    var v = A.Audio.VOICES[VOICE_OF[name] || (name ? "plain" : "narr")];
+    var shift = VOICE_OF[name] || !name ? 0 : nameShift(name);
+    var steps = [0, 2, -2, 3, -1, 1, 4, -3];
+    var times = [], blips = [], t = 0, n = 0;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      times.push(t);
+      blips.push(null);
+      if (/[A-Za-z]/.test(ch)) {
+        if (n % (v.every || 2) === 0) {
+          if (v.bark) { if (/oof/i.test(line.substr(i, 4)) && /[Ww]/.test(ch)) blips[i] = 0; }
+          else {
+            var p = v.base + shift;
+            if (v.spread) {
+              var rest = line.slice(i), j = rest.search(/[.!?]/), endCh = j >= 0 ? rest.charAt(j) : ".", left = j >= 0 ? j : 10;
+              p += steps[ch.toLowerCase().charCodeAt(0) % steps.length] * v.spread / 4;
+              if (left < 6) p += endCh === "?" ? (6 - left) * 0.8 : -(6 - left) * 0.5;   // questions rise, statements fall
+              if (/[aeiou]/i.test(ch)) p += 1;
+            }
+            blips[i] = p;
+          }
+        }
+        n++;
+      }
+      t += 1 / v.cps;
+      if (v.comma && /[,;:]/.test(ch)) t += v.comma;
+      if (v.stop && /[.!?]/.test(ch) && line.charAt(i + 1) === " ") t += v.stop;
+    }
+    s.voice = v; s.times = times; s.blips = blips;
+    /* A goat in the story gets one bleat before the line. */
+    if (!name && /\bgoat\b|Deacon/.test(line)) A.Audio.bleat();
   }
 
   /* Show one line, or a list of lines. A line is "narration" or ["Name", "speech"]. */
@@ -8056,11 +8175,12 @@ window.AOG = window.AOG || { data: {} };
     if (say) {
       if (say.n < say.full.length) {
         var before = Math.floor(say.n);
-        say.n = Math.min(say.full.length, say.n + dt * 90);
+        say.t += dt;
+        while (say.n < say.full.length && say.times[Math.floor(say.n)] <= say.t) say.n = Math.floor(say.n) + 1;
         textEl.textContent = say.full.slice(0, Math.floor(say.n));
-        /* A soft blip as the words type out: every third letter, so it chatters without buzzing. */
+        /* The speaker's voice as the words type out: at most one blip a frame. */
         for (var ci = before; ci < Math.floor(say.n); ci++) {
-          if (ci % 3 === 0 && /\w/.test(say.full.charAt(ci))) { A.Audio.sfx(say.name ? "talk" : "type"); break; }
+          if (say.blips[ci] != null) { A.Audio.voiceBlip(say.voice, say.blips[ci]); break; }
         }
         if (say.n >= say.full.length) moreEl.hidden = false;
       }
@@ -11174,7 +11294,7 @@ window.AOG = window.AOG || { data: {} };
 (function () {
   "use strict";
   var A = window.AOG;
-  A.VERSION = "1.2" + (A.DEMO ? " preview" : "");
+  A.VERSION = "1.3" + (A.DEMO ? " preview" : "");
 
   var canvas, ctx, last = 0;
 
